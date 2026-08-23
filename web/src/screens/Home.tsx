@@ -138,8 +138,19 @@ export function Home({ initialName, onEnter }: HomeProps) {
           <h2>Back to a recent table</h2>
           <div className="recent-list">
             {recent.map((room) => (
-              <button key={room.code} className="btn btn-quiet code" onClick={() => onEnter(room.code, displayName)}>
-                {room.code}
+              <button
+                key={room.code}
+                className="btn btn-quiet recent-btn"
+                onClick={() => onEnter(room.code, displayName)}
+              >
+                {room.name ? (
+                  <>
+                    <span>{room.name}</span>
+                    <span className="small dim code">{room.code}</span>
+                  </>
+                ) : (
+                  <span className="code">{room.code}</span>
+                )}
               </button>
             ))}
           </div>
