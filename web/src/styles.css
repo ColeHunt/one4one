@@ -15,6 +15,7 @@
   --brass-ink: #241a0b;
   --pulp: #e4d9c3; /* the coaster */
   --ink: #2a44a0; /* ballpoint on the coaster */
+  --print: #a2402b; /* brick-red print on the home beer mat */
   --alarm: #f08a7a;
 
   --display: 'Shrikhand', Georgia, serif;
@@ -297,17 +298,19 @@ p {
   margin: 0.25rem auto 1.4rem;
   border-radius: 50%;
   color: var(--ink);
-  /* Pulpboard: a faint fibre speckle and a little wear toward the rim. */
-  background:
-    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.35), transparent 55%),
-    radial-gradient(circle, transparent 62%, rgb(120 96 60 / 0.16) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
-    var(--pulp);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.25) inset,
-    0 18px 30px -12px rgb(0 0 0 / 0.7),
-    0 2px 4px rgb(0 0 0 / 0.4);
   transform: rotate(-4deg);
+}
+
+/* The mat itself is a Blender render (design/blender/coaster.py): thick
+   pulpboard with a pressed edge and its own shadow. The disc fills 80% of
+   the image, so the image overhangs the coaster by an eighth on each side. */
+.coaster::before {
+  content: '';
+  position: absolute;
+  inset: -12.5%;
+  z-index: -1;
+  background: url("./assets/coaster.webp") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
 /* A used coaster: the ring a wet glass left, slightly off-centre and broken
@@ -327,14 +330,12 @@ p {
   height: 100%;
 }
 
-/* Printed text keeps a thin halo of coaster paper, so it stays crisp where
-   the stain runs under it. */
-.coaster-brand,
-.coaster-code {
-  paint-order: stroke;
-  stroke: var(--pulp);
-  stroke-width: 4px;
-  stroke-linejoin: round;
+/* Print, stain and pen are multiplied into the rendered board, so they pick
+   up its grain and shading and read as ink in the paper, not stickers on it. */
+.coaster-stain,
+.coaster-print,
+.coaster-body {
+  mix-blend-mode: multiply;
 }
 
 .coaster-brand {
@@ -384,9 +385,32 @@ p {
   transform: rotate(6deg);
 }
 
-.coaster-home .coaster-body {
-  inset: 25%;
+/* The home logo is a two-colour pub beer mat: brick-red print, used. */
+.coaster-mat {
+  color: var(--print);
 }
+
+.mat-lettering {
+  fill: currentColor;
+}
+
+.mat-title {
+  font-family: var(--display);
+  font-size: 19px;
+  letter-spacing: 0.02em;
+}
+
+.mat-slogan {
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+}
+
+.mat-star {
+  fill: currentColor;
+}
+
 
 /* ---- tally marks ---- */
 .tally {
@@ -753,11 +777,37 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  padding-top: 2rem;
+  padding-top: 2.75rem;
 }
 
 .home-hero {
+  position: relative;
   text-align: center;
+}
+
+/* ---- the pub: a brick wall rendered in Blender (design/blender/wall.py),
+   lit from a lamp just above the screen. It only shows behind the coaster
+   and is gone before any text starts, so text always sits on plain dark. ---- */
+.pub-wall {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(46rem, 100vh);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgb(28 21 18 / 0.32), rgb(28 21 18 / 0.3) 10rem, rgb(28 21 18 / 0.8) 15rem, var(--stout) 18.5rem),
+    url("./assets/wall.webp") center top / cover no-repeat,
+    var(--stout);
+}
+
+/* On the table page the wall stays dark behind the controls at the top and
+   shows around the coaster. */
+.pub-wall-room {
+  height: 36rem;
+  background:
+    linear-gradient(to bottom, var(--stout), rgb(28 21 18 / 0.95) 8.5rem, rgb(28 21 18 / 0.25) 13rem, rgb(28 21 18 / 0.25) 23rem, rgb(28 21 18 / 0.85) 27.5rem, var(--stout) 30rem),
+    url("./assets/wall.webp") center top / cover no-repeat,
+    var(--stout);
 }
 
 .wordmark {

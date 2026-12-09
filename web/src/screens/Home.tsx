@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CoasterStain } from '../components/CoasterStain.js';
-import { Tally } from '../components/Tally.js';
+import { CoasterLogo } from '../components/CoasterLogo.js';
 import { getRecentRooms } from '../lib/identity.js';
 
 interface HomeProps {
@@ -62,17 +61,9 @@ export function Home({ initialName, onEnter }: HomeProps) {
 
   return (
     <div className="app home">
+      <div className="pub-wall" aria-hidden="true" />
       <header className="home-hero">
-        <div className="coaster coaster-home" aria-hidden="true">
-          <CoasterStain id="home-coaster" />
-          <svg className="coaster-print" viewBox="0 0 200 200">
-            <circle cx="100" cy="100" r="91" fill="none" stroke="#2a44a0" strokeWidth="1.4" opacity="0.55" />
-            <circle cx="100" cy="100" r="87.5" fill="none" stroke="#2a44a0" strokeWidth="0.6" opacity="0.4" />
-          </svg>
-          <div className="coaster-body">
-            <Tally count={4} color="#2a44a0" />
-          </div>
-        </div>
+        <CoasterLogo />
         <h1 className="wordmark">one4one</h1>
         <p className="lede">
           Keep a tab with your friends. Everyone logs from their own phone, and the whole table

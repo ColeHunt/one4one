@@ -8,3 +8,4 @@ data/
 .env
 .DS_Store
 *.tsbuildinfo
+__pycache__/
