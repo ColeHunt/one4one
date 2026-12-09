@@ -1,6 +1,7 @@
 import { bacBand, bacOutlook, bacProfileOf, pace, totalStandardDrinks } from '@shared/drinks.js';
 import type { Drink, Member } from '@shared/types.js';
 import { BAND_LABEL, formatBac, formatClock, formatDuration, formatStandardDrinks } from '../lib/format.js';
+import { RIM_TICKS } from './CoasterLogo.js';
 import { CoasterStain } from './CoasterStain.js';
 import { Tally } from './Tally.js';
 
@@ -19,6 +20,8 @@ interface CoasterProps {
 }
 
 const INK = '#2a44a0';
+/** The mat's printed brick red, matching the home logo. */
+const PRINT = 'var(--print)';
 
 /** Your own tab: tally marks on a beer coaster, with the estimate under it. */
 export function Coaster({ roomCode, me, myDrinks, since, now, onOpenProfile, onUndo, closed = false }: CoasterProps) {
@@ -42,14 +45,14 @@ export function Coaster({ roomCode, me, myDrinks, since, now, onOpenProfile, onU
             <path id="rim-top" d="M 28 100 A 72 72 0 0 1 172 100" />
             <path id="rim-bottom" d="M 22 100 A 78 78 0 0 0 178 100" />
           </defs>
-          <circle cx="100" cy="100" r="91" fill="none" stroke={INK} strokeWidth="1.4" opacity="0.55" />
-          <circle cx="100" cy="100" r="87.5" fill="none" stroke={INK} strokeWidth="0.6" opacity="0.4" />
-          <text className="coaster-brand" fill={INK}>
+          <path d={RIM_TICKS} stroke={PRINT} strokeWidth="1.3" strokeOpacity="0.75" />
+          <circle cx="100" cy="100" r="87.5" fill="none" stroke={PRINT} strokeWidth="1.4" />
+          <text className="coaster-brand" fill={PRINT}>
             <textPath href="#rim-top" startOffset="50%" textAnchor="middle">
               one4one
             </textPath>
           </text>
-          <text className="coaster-code" fill={INK}>
+          <text className="coaster-code" fill={PRINT}>
             <textPath href="#rim-bottom" startOffset="50%" textAnchor="middle">
               table {roomCode}
             </textPath>

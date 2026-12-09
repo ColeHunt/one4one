@@ -1,7 +1,7 @@
 import { CoasterStain } from './CoasterStain.js';
 
 /** Short radial ticks around the rim, like the pressed border on a pub beer mat. */
-const RIM_TICKS = Array.from({ length: 72 }, (_, i) => {
+export const RIM_TICKS = Array.from({ length: 72 }, (_, i) => {
   const a = (i / 72) * Math.PI * 2;
   const c = Math.cos(a);
   const s = Math.sin(a);
