@@ -1155,3 +1155,85 @@ p {
   gap: 0;
   color: var(--foam);
 }
+
+.drink-custom {
+  margin-top: 1rem;
+}
+
+/* ---- caught saying it (banned word) ---- */
+.caught-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 0;
+}
+
+.caught-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: none;
+}
+
+.caught-btn {
+  border-color: rgb(240 138 122 / 0.5);
+  color: var(--alarm);
+}
+
+.caught-waiting {
+  color: var(--brass);
+}
+
+/* Shown on the caught person's phone until they answer. */
+.callout-prompt {
+  position: sticky;
+  top: calc(0.5rem + var(--safe-top));
+  z-index: 15;
+  margin: 0.25rem 0 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: #3a1f1b;
+  border: 1px solid var(--alarm);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.55);
+}
+
+.callout-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.callout-buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.callout-buttons .btn-brass {
+  flex: 1;
+}
+
+/* ---- recap: whole trip or one night ---- */
+.recap-tabs {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+}
+
+.recap-tabs button {
+  flex: none;
+  padding: 0.4rem 0.8rem;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--rail);
+  color: var(--dregs);
+  font-size: 0.9rem;
+}
+
+.recap-tabs button[aria-pressed='true'] {
+  background: var(--foam);
+  border-color: var(--foam);
+  color: var(--stout);
+  font-weight: 700;
+}

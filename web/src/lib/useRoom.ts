@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  Callout,
   Drink,
   Match,
   NewDrink,
@@ -25,6 +26,11 @@ export interface RoomView {
   undoDrink: (drinkId: string) => void;
   reportMatch: (match: NewMatch) => void;
   retractMatch: (matchId: string) => void;
+  /** Banned-word callouts for the whole trip. */
+  callouts: Callout[];
+  callOut: (targetId: string) => void;
+  resolveCallout: (calloutId: string, took: boolean) => void;
+  cancelCallout: (calloutId: string) => void;
   updateProfile: (patch: ProfilePatch) => void;
   closeRoom: () => void;
   reopenRoom: () => void;
@@ -165,6 +171,18 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
     socketRef.current?.send({ t: 'retract_match', matchId });
   }, []);
 
+  const callOut = useCallback((targetId: string) => {
+    socketRef.current?.send({ t: 'call_out', targetId });
+  }, []);
+
+  const resolveCallout = useCallback((calloutId: string, took: boolean) => {
+    socketRef.current?.send({ t: 'resolve_callout', calloutId, took });
+  }, []);
+
+  const cancelCallout = useCallback((calloutId: string) => {
+    socketRef.current?.send({ t: 'cancel_callout', calloutId });
+  }, []);
+
   const closeRoom = useCallback(() => {
     socketRef.current?.send({ t: 'close_room' });
   }, []);
@@ -178,6 +196,7 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
   }, []);
 
   const matches = room?.matches ?? [];
+  const callouts = room?.callouts ?? [];
 
   const drinks = useMemo(() => {
     const hiddenSet = new Set(hidden);
@@ -205,6 +224,10 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
     undoDrink,
     reportMatch,
     retractMatch,
+    callouts,
+    callOut,
+    resolveCallout,
+    cancelCallout,
     updateProfile,
     closeRoom,
     reopenRoom,

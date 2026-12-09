@@ -47,6 +47,22 @@ export interface Match {
   reportedBy: string;
 }
 
+/**
+ * Someone was caught saying the banned word. The app never stores the word
+ * itself, only who called whom and whether they took the shot.
+ */
+export interface Callout {
+  id: string;
+  /** Who said it. Only they can resolve it. */
+  targetId: string;
+  /** Who caught them. Only they can cancel it while it's pending. */
+  callerId: string;
+  calledAt: number;
+  /** Pending until the caught person answers; "Didn't say it" deletes the callout. */
+  status: 'pending' | 'taken';
+  resolvedAt: number | null;
+}
+
 export interface RoomState {
   code: string;
   /** Monotonic revision. Clients ignore snapshots older than the one they hold. */
@@ -55,6 +71,7 @@ export interface RoomState {
   members: Member[];
   drinks: Drink[];
   matches: Match[];
+  callouts: Callout[];
   /** Builds the /watch/:token spectator link. Members only — never sent to a spectator. */
   watchToken: string;
   /** Epoch ms the room was closed, or null while open. Closing freezes logging; reopening is reversible by anyone in the room. */
@@ -74,6 +91,7 @@ export interface WatchState {
   members: Member[];
   drinks: Drink[];
   matches: Match[];
+  callouts: Callout[];
   closedAt: number | null;
   name: string | null;
 }
@@ -117,6 +135,9 @@ export type ClientMessage =
   | { t: 'close_room' }
   | { t: 'reopen_room' }
   | { t: 'rename_room'; name: string }
+  | { t: 'call_out'; targetId: string }
+  | { t: 'resolve_callout'; calloutId: string; took: boolean }
+  | { t: 'cancel_callout'; calloutId: string }
   | { t: 'ping' };
 
 export type ServerMessage =

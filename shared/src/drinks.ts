@@ -24,14 +24,13 @@ export interface DrinkType {
   group: DrinkGroup;
 }
 
-export type DrinkGroup = 'beer' | 'wine' | 'liquor' | 'other';
+export type DrinkGroup = 'beer' | 'liquor' | 'misc';
 
 /** Menu sections, in display order. */
 export const DRINK_GROUPS: { key: DrinkGroup; label: string }[] = [
   { key: 'beer', label: 'Beer' },
-  { key: 'wine', label: 'Wine' },
   { key: 'liquor', label: 'Liquor' },
-  { key: 'other', label: 'Seltzers and the rest' },
+  { key: 'misc', label: 'Misc' },
 ];
 
 /**
@@ -51,13 +50,13 @@ export const DRINK_TYPES: DrinkType[] = [
   // Same 16oz pour as the IPA preset but regular-strength beer, so it counts
   // about a third less: an IPA's extra ABV is the whole difference.
   { key: 'tall_can', label: 'Tall can', emoji: '🥫', volumeMl: 473, abv: 0.05, examples: 'a 16oz tallboy: Budweiser, Modelo, PBR, Twisted Tea', group: 'beer' },
-  { key: 'wine', label: 'Wine', emoji: '🍷', volumeMl: 148, abv: 0.12, examples: 'a 5oz glass, red, white or rosé', group: 'wine' },
+  { key: 'wine', label: 'Wine', emoji: '🍷', volumeMl: 148, abv: 0.12, examples: 'a 5oz glass, red, white or rosé', group: 'misc' },
   { key: 'shot', label: 'Shot', emoji: '🥃', volumeMl: 44, abv: 0.4, examples: 'vodka, tequila, whiskey, a 1.5oz pour', group: 'liquor' },
   // A well highball is one pour plus a mixer, and the mixer contributes no
   // alcohol — so it measures exactly as a shot does, under its own label.
   { key: 'well', label: 'Well drink', emoji: '🍹', volumeMl: 44, abv: 0.4, examples: 'one pour plus mixer: vodka soda, rum and Coke, gin and tonic', group: 'liquor' },
   { key: 'cocktail', label: 'Craft cocktail', emoji: '🍸', volumeMl: 66, abv: 0.4, examples: 'a stronger mixed drink: margarita, old fashioned, mojito', group: 'liquor' },
-  { key: 'seltzer', label: 'Seltzer', emoji: '🥤', volumeMl: 355, abv: 0.05, examples: 'White Claw, Truly, High Noon', group: 'other' },
+  { key: 'seltzer', label: 'Seltzer', emoji: '🥤', volumeMl: 355, abv: 0.05, examples: 'White Claw, Truly, High Noon', group: 'misc' },
 ];
 
 export const CUSTOM_DRINK_KEY = 'custom';

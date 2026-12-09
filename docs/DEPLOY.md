@@ -29,7 +29,7 @@ key (`/home/deploy/.ssh/github_one4one`, used through the `github-one4one` host 
 | Path | What |
 |---|---|
 | `/opt/one4one` | git checkout (owned by `deploy`) |
-| `/opt/one4one/data/` | `one4one.sqlite` and its WAL files; tables older than 48 h of inactivity are purged automatically |
+| `/opt/one4one/data/` | `one4one.sqlite` and its WAL files; tables with a week of inactivity are purged automatically |
 | `/etc/nginx/sites-available/one4one` | from `deploy/nginx-one4one.conf`, plus certbot's 443 block |
 
 There are no secrets: no `.env` file is needed. `ROOM_TTL_HOURS` is set in `docker-compose.yml`.

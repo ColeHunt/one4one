@@ -5,9 +5,12 @@ import { formatBac, formatClock, formatStandardDrinks } from '../lib/format.js';
 
 interface TimelineProps {
   members: Member[];
+  /** Every drink on the table; the chart picks tonight's out itself. */
   drinks: Drink[];
   meId: string;
   now: number;
+  /** When tonight started (6 AM reset). */
+  since: number;
 }
 
 type Metric = 'drinks' | 'bac';
@@ -44,7 +47,7 @@ interface SeriesData {
   yTop: number;
 }
 
-export function Timeline({ members, drinks, meId, now }: TimelineProps) {
+export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(320);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -61,11 +64,15 @@ export function Timeline({ members, drinks, meId, now }: TimelineProps) {
     return () => observer.disconnect();
   }, []);
 
+  // Tonight's drinks for the running total; the BAC curve still uses every
+  // drink, since one from just before the night started hasn't cleared yet.
+  const tonight = useMemo(() => drinks.filter((drink) => drink.consumedAt >= since), [drinks, since]);
+
   const fullDomain = useMemo(() => {
-    const times = drinks.map((drink) => drink.consumedAt);
+    const times = tonight.map((drink) => drink.consumedAt);
     const start = times.length > 0 ? Math.min(...times) : now - 3_600_000;
     return { start: Math.min(start, now - 900_000), end: now };
-  }, [drinks, now]);
+  }, [tonight, now]);
 
   // BAC is a current physiological state, not a running total — a peak from
   // six hours ago is no longer relevant to "how am I doing right now," and
@@ -77,7 +84,7 @@ export function Timeline({ members, drinks, meId, now }: TimelineProps) {
     return { start: Math.min(start, now - 900_000), end: now };
   }, [fullDomain, now]);
 
-  const drinkData = useMemo(() => buildDrinkSeries(members, drinks, meId), [members, drinks, meId]);
+  const drinkData = useMemo(() => buildDrinkSeries(members, tonight, meId), [members, tonight, meId]);
   const bacData = useMemo(
     () => buildBacSeries(members, drinks, meId, bacDomain),
     [members, drinks, meId, bacDomain],
@@ -93,7 +100,7 @@ export function Timeline({ members, drinks, meId, now }: TimelineProps) {
   const x = (t: number) => MARGIN.left + ((t - domain.start) / span) * plotWidth;
   const y = (value: number) => MARGIN.top + plotHeight - (value / yTop) * plotHeight;
 
-  if (drinks.length === 0) {
+  if (tonight.length === 0) {
     return (
       <div className="card">
         <h2>Over the night</h2>

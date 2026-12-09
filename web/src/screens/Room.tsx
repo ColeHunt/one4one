@@ -3,6 +3,8 @@ import { AddDrink } from '../components/AddDrink.js';
 import { DrinkLog } from '../components/DrinkLog.js';
 import { GamesScoreboard } from '../components/GamesScoreboard.js';
 import { Leaderboard } from '../components/Leaderboard.js';
+import { BannedWord } from '../components/BannedWord.js';
+import { CalloutPrompt } from '../components/CalloutPrompt.js';
 import { Coaster } from '../components/Coaster.js';
 import { MemberDrinksSheet } from '../components/MemberDrinksSheet.js';
 import { MemberGamesSheet } from '../components/MemberGamesSheet.js';
@@ -11,6 +13,7 @@ import { ProfileSheet } from '../components/ProfileSheet.js';
 import { ReportMatchSheet } from '../components/ReportMatchSheet.js';
 import { Timeline } from '../components/Timeline.js';
 import { formatClock } from '../lib/format.js';
+import { nightStart } from '../lib/night.js';
 import { useRoom } from '../lib/useRoom.js';
 
 interface RoomProps {
@@ -38,6 +41,10 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
     undoDrink,
     reportMatch,
     retractMatch,
+    callouts,
+    callOut,
+    resolveCallout,
+    cancelCallout,
     updateProfile,
     closeRoom,
     reopenRoom,
@@ -71,6 +78,11 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   );
 
   const me = room?.members.find((member) => member.id === memberId) ?? null;
+  // One table lasts a whole trip; counts reset at 6 AM each day.
+  const since = nightStart(now);
+  const tonightDrinks = useMemo(() => drinks.filter((drink) => drink.consumedAt >= since), [drinks, since]);
+  const myPendingCallout = callouts.find((callout) => callout.targetId === memberId && callout.status === 'pending');
+
   const myDrinks = useMemo(
     () => drinks.filter((drink) => drink.memberId === memberId),
     [drinks, memberId],
@@ -228,10 +240,19 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         <p className="dim joining">Pulling up a chair…</p>
       ) : (
         <>
+          {myPendingCallout && !closed && (
+            <CalloutPrompt
+              callout={myPendingCallout}
+              members={room.members}
+              meId={memberId}
+              onAnswer={resolveCallout}
+            />
+          )}
           <Coaster
             roomCode={roomCode}
             me={me}
             myDrinks={myDrinks}
+            since={since}
             now={now}
             onOpenProfile={() => setShowProfile(true)}
             onUndo={() => {
@@ -246,7 +267,16 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             drinks={drinks}
             meId={memberId}
             now={now}
+            since={since}
             onSelectMember={setSelectedMemberId}
+          />
+          <BannedWord
+            members={room.members}
+            callouts={callouts}
+            meId={memberId}
+            onCallOut={callOut}
+            onCancel={cancelCallout}
+            readOnly={closed}
           />
           <GamesScoreboard
             members={room.members}
@@ -256,9 +286,9 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             onReportGame={() => setShowReportMatch(true)}
             readOnly={closed}
           />
-          <Timeline members={room.members} drinks={drinks} meId={memberId} now={now} />
+          <Timeline members={room.members} drinks={drinks} meId={memberId} now={now} since={since} />
           <DrinkLog
-            drinks={drinks}
+            drinks={tonightDrinks}
             members={room.members}
             meId={memberId}
             onUndo={undoDrink}
@@ -312,6 +342,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
           members={room.members}
           drinks={drinks}
           matches={matches}
+          callouts={callouts}
           meId={memberId}
           now={now}
           onClose={() => setShowRecap(false)}

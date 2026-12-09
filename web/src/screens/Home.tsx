@@ -158,8 +158,8 @@ export function Home({ initialName, onEnter }: HomeProps) {
       )}
 
       <p className="fine footer-note">
-        Anyone with the code can see the table. Tables are deleted automatically after two days
-        without activity.
+        Anyone with the code can see the table. Tables are deleted automatically after a week
+        without activity, so one table can last a whole trip.
       </p>
     </div>
   );

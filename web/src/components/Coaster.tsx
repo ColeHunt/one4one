@@ -7,7 +7,10 @@ import { Tally } from './Tally.js';
 interface CoasterProps {
   roomCode: string;
   me: Member | null;
+  /** All of your drinks on this table; the estimate needs them all. */
   myDrinks: Drink[];
+  /** When tonight started: the tally and totals count from here. */
+  since: number;
   now: number;
   onOpenProfile: () => void;
   onUndo: () => void;
@@ -18,8 +21,9 @@ interface CoasterProps {
 const INK = '#2a44a0';
 
 /** Your own tab: tally marks on a beer coaster, with the estimate under it. */
-export function Coaster({ roomCode, me, myDrinks, now, onOpenProfile, onUndo, closed = false }: CoasterProps) {
-  const standard = totalStandardDrinks(myDrinks);
+export function Coaster({ roomCode, me, myDrinks, since, now, onOpenProfile, onUndo, closed = false }: CoasterProps) {
+  const tonight = myDrinks.filter((drink) => drink.consumedAt >= since);
+  const standard = totalStandardDrinks(tonight);
   const outlook = me ? bacOutlook(myDrinks, bacProfileOf(me), now) : null;
   const bac = outlook?.bac ?? null;
   const band = bacBand(bac);
@@ -27,7 +31,7 @@ export function Coaster({ roomCode, me, myDrinks, now, onOpenProfile, onUndo, cl
   const headingBand = bacBand(outlook ? Math.max(outlook.bac, outlook.peak) : null);
   const perHour = pace(myDrinks, now, 60);
   // An optimistic drink carries its client id as its id until the server confirms it.
-  const pending = myDrinks.filter((drink) => drink.id === drink.clientId).length;
+  const pending = tonight.filter((drink) => drink.id === drink.clientId).length;
 
   return (
     <section className="coaster-section" aria-label="Your tab">
@@ -53,13 +57,13 @@ export function Coaster({ roomCode, me, myDrinks, now, onOpenProfile, onUndo, cl
         </svg>
 
         <div className="coaster-body">
-          {myDrinks.length === 0 ? (
-            <p className="coaster-empty">Your tab is clear. Log a drink below.</p>
+          {tonight.length === 0 ? (
+            <p className="coaster-empty">Your tab is clear tonight. Log a drink below.</p>
           ) : (
-            <Tally count={myDrinks.length - pending} pending={pending} color={INK} animate />
+            <Tally count={tonight.length - pending} pending={pending} color={INK} animate />
           )}
           <div className="coaster-number">{formatStandardDrinks(standard)}</div>
-          <div className="coaster-label">standard drink{standard === 1 ? '' : 's'}</div>
+          <div className="coaster-label">standard drink{standard === 1 ? '' : 's'} tonight</div>
         </div>
       </div>
 

@@ -5,7 +5,7 @@ services:
     container_name: one4one
     restart: unless-stopped
     environment:
-      ROOM_TTL_HOURS: "48"
+      ROOM_TTL_HOURS: "168"
     # Loopback only: nginx on the host proxies drinks.colehunt.com here.
     # (fll has 8001, jungle has 8002.) Publishing on 0.0.0.0 would let anyone
     # skip TLS by hitting <droplet-ip>:8003 directly.

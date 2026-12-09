@@ -115,6 +115,23 @@ function migrate(instance: Db): void {
 
     -- Optional BAC inputs added after launch (same never-ALTER idiom): height
     -- and age for Watson body water.
+    -- Banned-word callouts. The word itself is never stored: everyone at the
+    -- table already knows it.
+    CREATE TABLE IF NOT EXISTS callouts (
+      id          TEXT PRIMARY KEY,
+      room_code   TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+      target_id   TEXT NOT NULL,
+      caller_id   TEXT NOT NULL,
+      called_at   INTEGER NOT NULL,
+      status      TEXT NOT NULL DEFAULT 'pending',
+      resolved_at INTEGER,
+      drink_id    TEXT,
+      FOREIGN KEY (target_id, room_code) REFERENCES members(id, room_code) ON DELETE CASCADE,
+      FOREIGN KEY (caller_id, room_code) REFERENCES members(id, room_code) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_callouts_room ON callouts(room_code, called_at);
+
     -- Keyed per room like members: one device's id is reused in every room it joins.
     CREATE TABLE IF NOT EXISTS member_body (
       member_id  TEXT NOT NULL,

@@ -8,17 +8,20 @@ interface LeaderboardProps {
   drinks: Drink[];
   meId: string;
   now: number;
+  /** When tonight started: counts reset here; the estimate uses every drink. */
+  since: number;
   onSelectMember: (memberId: string) => void;
 }
 
-export function Leaderboard({ members, drinks, meId, now, onSelectMember }: LeaderboardProps) {
+export function Leaderboard({ members, drinks, meId, now, since, onSelectMember }: LeaderboardProps) {
   const rows = members
     .map((member) => {
-      const theirs = drinks.filter((drink) => drink.memberId === member.id);
+      const all = drinks.filter((drink) => drink.memberId === member.id);
+      const theirs = all.filter((drink) => drink.consumedAt >= since);
       // Members who opted out have their weight redacted server-side, so this
       // is null for them and no estimate can be shown.
       const bac = member.shareBac
-        ? estimateBac(theirs, bacProfileOf(member), now)
+        ? estimateBac(all, bacProfileOf(member), now)
         : null;
       return {
         member,

@@ -4,7 +4,9 @@ import { GamesScoreboard } from '../components/GamesScoreboard.js';
 import { Leaderboard } from '../components/Leaderboard.js';
 import { MemberDrinksSheet } from '../components/MemberDrinksSheet.js';
 import { MemberGamesSheet } from '../components/MemberGamesSheet.js';
+import { BannedWord } from '../components/BannedWord.js';
 import { NightRecap } from '../components/NightRecap.js';
+import { nightStart } from '../lib/night.js';
 import { Timeline } from '../components/Timeline.js';
 import { useWatch } from '../lib/useWatch.js';
 
@@ -35,6 +37,7 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
 
   const drinks = state?.drinks ?? [];
   const matches = state?.matches ?? [];
+  const callouts = state?.callouts ?? [];
   const members = state?.members ?? [];
 
   // Same clock reconciliation Room.tsx uses, so the BAC chart doesn't skip a
@@ -127,7 +130,16 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
             drinks={drinks}
             meId={NOBODY}
             now={now}
+            since={nightStart(now)}
             onSelectMember={setSelectedMemberId}
+          />
+          <BannedWord
+            members={members}
+            callouts={callouts}
+            meId={NOBODY}
+            onCallOut={() => {}}
+            onCancel={() => {}}
+            readOnly
           />
           <GamesScoreboard
             members={members}
@@ -136,14 +148,16 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
             onSelectMember={setSelectedGamesMemberId}
             readOnly
           />
-          <Timeline members={members} drinks={drinks} meId={NOBODY} now={now} />
-          <DrinkLog drinks={drinks} members={members} meId={NOBODY} onUndo={() => {}} />
+          <Timeline members={members} drinks={drinks} meId={NOBODY} now={now} since={nightStart(now)} />
+          <DrinkLog
+            drinks={drinks.filter((drink) => drink.consumedAt >= nightStart(now))}
+            members={members} meId={NOBODY} onUndo={() => {}} />
         </>
       )}
 
-      <p className="tiny muted">
-        one4one is a counter, not a breathalyser or a medical device. If someone is in trouble —
-        confused, vomiting, or hard to wake — call emergency services.
+      <p className="fine footer-note">
+        one4one is a counter, not a breathalyser or a medical device. If someone is in trouble,
+        confused, vomiting or hard to wake, call emergency services.
       </p>
 
       {selectedMember && (
@@ -172,6 +186,7 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
           members={members}
           drinks={drinks}
           matches={matches}
+          callouts={callouts}
           meId={NOBODY}
           now={now}
           onClose={() => setShowRecap(false)}

@@ -95,28 +95,29 @@ export function AddDrink({ onAdd }: AddDrinkProps) {
               </span>
             </button>
           ))}
-          {group.key === 'other' && (
-            <button
-              className="drink-row"
-              aria-expanded={showCustom}
-              onClick={() => setShowCustom((open) => !open)}
-            >
-              <span className="drink-emoji" aria-hidden="true">
-                ➕
-              </span>
-              <span className="drink-text">
-                <span className="drink-label">Custom</span>
-                <span className="drink-examples">
-                  enter the size and ABV: a pint, a double, a strong craft beer
-                </span>
-              </span>
-              <span className="drink-measure">
-                <span className="drink-pour">{showCustom ? 'Close' : 'Enter'}</span>
-              </span>
-            </button>
-          )}
         </div>
       ))}
+
+      <div className="drink-custom">
+        <button
+          className="drink-row"
+          aria-expanded={showCustom}
+          onClick={() => setShowCustom((open) => !open)}
+        >
+          <span className="drink-emoji" aria-hidden="true">
+            ➕
+          </span>
+          <span className="drink-text">
+            <span className="drink-label">Custom</span>
+            <span className="drink-examples">
+              enter the size and ABV: a pint, a double, a strong craft beer
+            </span>
+          </span>
+          <span className="drink-measure">
+            <span className="drink-pour">{showCustom ? 'Close' : 'Enter'}</span>
+          </span>
+        </button>
+      </div>
 
       {showCustom && (
         <div className="stack" style={{ marginTop: '0.75rem' }}>

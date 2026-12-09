@@ -4,6 +4,8 @@ import { isValidRoomCode, normaliseRoomCode } from '../src/ids.js';
 import {
   RoomError,
   addDrink,
+  callOut,
+  cancelCallout,
   closeRoom,
   createRoom,
   getRoomState,
@@ -14,6 +16,7 @@ import {
   renameRoom,
   reopenRoom,
   reportMatch,
+  resolveCallout,
   resolveWatchToken,
   retractMatch,
   sanitiseName,
@@ -248,6 +251,95 @@ describe('profiles', () => {
     updateProfile(code, ALICE, { shareBac: false });
     addDrink(code, ALICE, { kind: 'beer' });
     expect(getRoomState(code, BOB).drinks).toHaveLength(1);
+  });
+});
+
+describe('banned-word callouts', () => {
+  function table() {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    return code;
+  }
+
+  it('starts pending and logs nothing until the caught person answers', () => {
+    const code = table();
+    callOut(code, ALICE, BOB);
+    const state = getRoomState(code, ALICE);
+    expect(state.callouts).toHaveLength(1);
+    expect(state.callouts[0]).toMatchObject({ targetId: BOB, callerId: ALICE, status: 'pending' });
+    expect(state.drinks).toHaveLength(0);
+  });
+
+  it('logs a shot on their tab when they take it', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, id, true);
+    const state = getRoomState(code, BOB);
+    expect(state.callouts[0]!.status).toBe('taken');
+    expect(state.drinks).toHaveLength(1);
+    expect(state.drinks[0]).toMatchObject({ memberId: BOB, kind: 'shot' });
+  });
+
+  it('drops the callout when they say they did not say it', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, id, false);
+    expect(getRoomState(code, BOB).callouts).toHaveLength(0);
+  });
+
+  it('only lets the caught person answer', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, ALICE, id, true);
+    expect(getRoomState(code, ALICE).callouts[0]!.status).toBe('pending');
+    expect(getRoomState(code, ALICE).drinks).toHaveLength(0);
+  });
+
+  it('lets only the caller cancel, and only while pending', () => {
+    const code = table();
+    const first = callOut(code, ALICE, BOB);
+    cancelCallout(code, BOB, first.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(1);
+    cancelCallout(code, ALICE, first.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(0);
+
+    const second = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, second.id, true);
+    cancelCallout(code, ALICE, second.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(1);
+  });
+
+  it('rejects calling out someone who is not at the table', () => {
+    const code = table();
+    expect(() => callOut(code, ALICE, STRANGER)).toThrow(RoomError);
+  });
+
+  it('caps how many unanswered callouts one person can have', () => {
+    const code = table();
+    for (let i = 0; i < 5; i += 1) callOut(code, ALICE, BOB);
+    expect(() => callOut(code, ALICE, BOB)).toThrow(RoomError);
+  });
+
+  it('is frozen when the table is closed', () => {
+    const code = table();
+    closeRoom(code, ALICE);
+    expect(() => callOut(code, ALICE, BOB)).toThrow(RoomError);
+  });
+
+  it('shows callouts to spectators', () => {
+    const code = table();
+    callOut(code, ALICE, BOB);
+    expect(getWatchState(code).callouts).toHaveLength(1);
+  });
+
+  it('purges callouts along with their table', () => {
+    const now = Date.now();
+    const code = createRoom(now - 10 * 24 * 3_600_000);
+    joinRoom(code, ALICE, 'Alice', now - 10 * 24 * 3_600_000);
+    joinRoom(code, BOB, 'Bob', now - 10 * 24 * 3_600_000);
+    callOut(code, ALICE, BOB, now - 10 * 24 * 3_600_000);
+    expect(purgeStaleRooms(168, now)).toBe(1);
   });
 });
 

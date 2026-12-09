@@ -4,6 +4,7 @@ import { generateId, generateRoomCode } from './ids.js';
 import { resolveStandardDrinks } from '../../shared/src/drinks.js';
 import { getGameType } from '../../shared/src/games.js';
 import type {
+  Callout,
   Drink,
   Match,
   Member,
@@ -461,6 +462,106 @@ export function updateProfile(
 }
 
 /**
+ * Calls someone out for saying the banned word. It stays pending until they
+ * answer on their own phone, so nobody gets a shot logged on their tab
+ * without agreeing to it.
+ */
+export function callOut(code: string, callerId: string, targetId: string, now = Date.now()): Callout {
+  const db = getDb();
+  if (!isMember(code, callerId)) throw new RoomError('not_joined', 'Join the room first');
+  requireOpen(code);
+  if (!isMember(code, targetId)) throw new RoomError('bad_request', "That person isn't at this table");
+
+  const pending = (
+    db
+      .prepare("SELECT COUNT(*) AS n FROM callouts WHERE room_code = ? AND target_id = ? AND status = 'pending'")
+      .get(code, targetId) as { n: number }
+  ).n;
+  if (pending >= config.maxPendingCalloutsPerMember) {
+    throw new RoomError('bad_request', 'They already have callouts waiting. Let them answer first.');
+  }
+  const total = (
+    db.prepare('SELECT COUNT(*) AS n FROM callouts WHERE room_code = ?').get(code) as { n: number }
+  ).n;
+  if (total >= config.maxCalloutsPerRoom) {
+    throw new RoomError('bad_request', 'This table has logged too many callouts');
+  }
+
+  const id = generateId();
+  db.prepare(
+    `INSERT INTO callouts (id, room_code, target_id, caller_id, called_at, status)
+     VALUES (?, ?, ?, ?, ?, 'pending')`,
+  ).run(id, code, targetId, callerId, now);
+  touch(code, now);
+  return { id, targetId, callerId, calledAt: now, status: 'pending', resolvedAt: null };
+}
+
+/**
+ * The caught person answers. "Took it" logs a shot on their own tab and counts
+ * the penalty; "Didn't say it" drops the callout. Only the target can answer.
+ */
+export function resolveCallout(
+  code: string,
+  memberId: string,
+  calloutId: string,
+  took: boolean,
+  now = Date.now(),
+): void {
+  const db = getDb();
+  if (!isMember(code, memberId)) throw new RoomError('not_joined', 'Join the room first');
+  const row = db
+    .prepare("SELECT id FROM callouts WHERE id = ? AND room_code = ? AND target_id = ? AND status = 'pending'")
+    .get(calloutId, code, memberId);
+  if (!row) return;
+
+  if (!took) {
+    db.prepare('DELETE FROM callouts WHERE id = ?').run(calloutId);
+    touch(code, now);
+    return;
+  }
+  const shot = addDrink(code, memberId, { kind: 'shot' }, now);
+  db.prepare("UPDATE callouts SET status = 'taken', resolved_at = ?, drink_id = ? WHERE id = ?").run(
+    now,
+    shot.id,
+    calloutId,
+  );
+  touch(code, now);
+}
+
+/** The caller takes back a callout nobody has answered yet. */
+export function cancelCallout(code: string, memberId: string, calloutId: string, now = Date.now()): void {
+  const db = getDb();
+  if (!isMember(code, memberId)) throw new RoomError('not_joined', 'Join the room first');
+  const result = db
+    .prepare("DELETE FROM callouts WHERE id = ? AND room_code = ? AND caller_id = ? AND status = 'pending'")
+    .run(calloutId, code, memberId);
+  if (result.changes > 0) touch(code, now);
+}
+
+function calloutsFor(code: string): Callout[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM callouts WHERE room_code = ? ORDER BY called_at ASC')
+    .all(code) as CalloutRow[];
+  return rows.map((row) => ({
+    id: row.id,
+    targetId: row.target_id,
+    callerId: row.caller_id,
+    calledAt: row.called_at,
+    status: row.status === 'taken' ? 'taken' : 'pending',
+    resolvedAt: row.resolved_at,
+  }));
+}
+
+interface CalloutRow {
+  id: string;
+  target_id: string;
+  caller_id: string;
+  called_at: number;
+  status: string;
+  resolved_at: number | null;
+}
+
+/**
  * Full room snapshot. Rooms are small, so the server broadcasts the whole state
  * on every change rather than patching — it removes a class of divergence bugs.
  *
@@ -496,6 +597,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
     }),
     drinks: drinkRows.map(toDrink),
     matches: matchRows.map(toMatch),
+    callouts: calloutsFor(code),
     watchToken: watchTokenFor(code),
     closedAt: closedAtFor(code),
     name: roomNameFor(code),
@@ -536,6 +638,7 @@ export function getWatchState(code: string): WatchState {
     }),
     drinks: drinkRows.map(toDrink),
     matches: matchRows.map(toMatch),
+    callouts: calloutsFor(code),
     closedAt: closedAtFor(code),
     name: roomNameFor(code),
   };
@@ -556,6 +659,8 @@ export function purgeStaleRooms(ttlHours = config.roomTtlHours, now = Date.now()
   db.prepare('DELETE FROM room_closures WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM room_names WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
+    .run(cutoff);
+  db.prepare('DELETE FROM callouts WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM member_body WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
