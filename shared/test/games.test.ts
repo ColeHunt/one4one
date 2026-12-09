@@ -41,6 +41,7 @@ describe('game catalog', () => {
       'flip_cup',
       'ring_of_fire',
       'cocaine',
+      'iced',
     ]);
   });
 });
