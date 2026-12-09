@@ -3,7 +3,9 @@ import { AddDrink } from '../components/AddDrink.js';
 import { DrinkLog } from '../components/DrinkLog.js';
 import { GamesScoreboard } from '../components/GamesScoreboard.js';
 import { Leaderboard } from '../components/Leaderboard.js';
-import { MeCard } from '../components/MeCard.js';
+import { BannedWord } from '../components/BannedWord.js';
+import { CalloutPrompt } from '../components/CalloutPrompt.js';
+import { Coaster } from '../components/Coaster.js';
 import { MemberDrinksSheet } from '../components/MemberDrinksSheet.js';
 import { MemberGamesSheet } from '../components/MemberGamesSheet.js';
 import { NightRecap } from '../components/NightRecap.js';
@@ -11,6 +13,7 @@ import { ProfileSheet } from '../components/ProfileSheet.js';
 import { ReportMatchSheet } from '../components/ReportMatchSheet.js';
 import { Timeline } from '../components/Timeline.js';
 import { formatClock } from '../lib/format.js';
+import { nightStart } from '../lib/night.js';
 import { useRoom } from '../lib/useRoom.js';
 
 interface RoomProps {
@@ -23,7 +26,7 @@ interface RoomProps {
 const STATUS_LABEL = {
   connecting: 'Connecting…',
   online: 'Live',
-  offline: 'Offline — will retry',
+  offline: 'Offline, retrying',
 } as const;
 
 export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
@@ -38,6 +41,10 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
     undoDrink,
     reportMatch,
     retractMatch,
+    callouts,
+    callOut,
+    resolveCallout,
+    cancelCallout,
     updateProfile,
     closeRoom,
     reopenRoom,
@@ -71,6 +78,11 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   );
 
   const me = room?.members.find((member) => member.id === memberId) ?? null;
+  // One table lasts a whole trip; counts reset at 6 AM each day.
+  const since = nightStart(now);
+  const tonightDrinks = useMemo(() => drinks.filter((drink) => drink.consumedAt >= since), [drinks, since]);
+  const myOwed = callouts.filter((callout) => callout.targetId === memberId && callout.status === 'pending');
+
   const myDrinks = useMemo(
     () => drinks.filter((drink) => drink.memberId === memberId),
     [drinks, memberId],
@@ -97,7 +109,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
     const url = `${location.origin}/r/${roomCode}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'one4one', text: `Join my round: ${roomCode}`, url });
+        await navigator.share({ title: 'one4one', text: `Join my table on one4one: ${roomCode}`, url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -130,10 +142,11 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   if (fatalError) {
     return (
       <div className="app">
-        <div className="card stack" style={{ marginTop: '4rem' }}>
-          <strong>{fatalError}</strong>
-          <button className="btn btn-primary btn-full" onClick={onLeave}>
-            Back
+        <div className="lost">
+          <p className="lost-title">{fatalError}</p>
+          <p className="dim">Check the code with whoever started the table, or start a new one.</p>
+          <button className="btn btn-brass btn-full" onClick={onLeave}>
+            Back to the start
           </button>
         </div>
       </div>
@@ -143,22 +156,24 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="btn btn-ghost" style={{ minHeight: 36, padding: '0.3rem 0.7rem' }} onClick={onLeave}>
-          ← Leave
+        <button className="btn btn-quiet btn-small" onClick={onLeave}>
+          Leave
         </button>
-        <span className="brand">one4one</span>
-        <span className="row tiny muted" style={{ gap: '0.35rem' }}>
-          <span className={`status-dot ${status}`} aria-hidden="true" />
+        <button className="table-chip" onClick={share} aria-label={`Share table ${roomCode}`}>
+          <span className="dim">Table</span> <span className="code">{roomCode}</span>
+          <span className="table-chip-action">{copied ? 'Link copied' : 'Share'}</span>
+        </button>
+        <span className={`status status-${status}`} role="status">
+          <span className="status-dot" aria-hidden="true" />
           {STATUS_LABEL[status]}
         </span>
       </header>
 
-      <div className="card stack">
-        {room &&
-          (editingRoomName ? (
+      {room && (
+        <div className="table-bar">
+          {editingRoomName ? (
             <form
-              className="row"
-              style={{ gap: '0.4rem' }}
+              className="table-name-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 renameRoom(roomNameDraft);
@@ -168,92 +183,39 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
               <input
                 value={roomNameDraft}
                 onChange={(event) => setRoomNameDraft(event.target.value)}
-                placeholder="Name this round"
+                placeholder="Jake's birthday"
                 maxLength={40}
                 autoFocus
-                style={{ flex: 1 }}
+                aria-label="Table name"
               />
-              <button
-                type="submit"
-                className="btn btn-ghost tiny"
-                style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
-              >
+              <button type="submit" className="btn">
                 Save
               </button>
-              <button
-                type="button"
-                className="btn btn-ghost tiny"
-                style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
-                onClick={() => setEditingRoomName(false)}
-              >
+              <button type="button" className="btn btn-quiet" onClick={() => setEditingRoomName(false)}>
                 Cancel
               </button>
             </form>
           ) : (
             <button
+              className="table-name-btn"
               onClick={() => {
                 setRoomNameDraft(room.name ?? '');
                 setEditingRoomName(true);
               }}
-              style={{ textAlign: 'left', padding: 0, display: 'block' }}
-              aria-label="Rename this round"
             >
-              <strong style={{ fontSize: '1.05rem' }}>{room.name ?? 'Name this round'}</strong>{' '}
-              <span className="muted tiny" aria-hidden="true">
-                ✏️
-              </span>
+              {room.name ?? <span className="dim">Name this table</span>}
+              {closed && <span className="closed-tag" style={{ marginLeft: '0.5rem' }}>Closed</span>}
             </button>
-          ))}
-        <div className="row between">
-          <div>
-            <div className="row" style={{ gap: '0.5rem' }}>
-              <div className="tiny muted">Room code</div>
-              {closed && <span className="closed-tag">Closed</span>}
-            </div>
-            <div className="code-chip">{roomCode}</div>
-          </div>
-          <button className="btn" onClick={share}>
-            {copied ? 'Copied' : 'Share'}
-          </button>
-        </div>
-        {room && (
-          <div className="row between">
-            <p className="tiny muted" style={{ margin: 0 }}>
-              Spectators can watch live without joining or seeing the code.
-            </p>
-            <button
-              className="btn btn-ghost tiny"
-              style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
-              onClick={shareWatchLink}
-            >
-              {copiedWatch ? 'Copied' : 'Spectator link'}
+          )}
+          <div className="table-actions">
+            <button className="btn btn-quiet btn-small" onClick={shareWatchLink}>
+              {copiedWatch ? 'Spectator link copied' : 'Spectator link'}
             </button>
-          </div>
-        )}
-        {room && (
-          <div className="row between">
-            <p className="tiny muted" style={{ margin: 0 }}>
-              See the whole night — drinks, peak BAC, and game records — in one place.
-            </p>
-            <button
-              className="btn btn-ghost tiny"
-              style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
-              onClick={() => setShowRecap(true)}
-            >
+            <button className="btn btn-quiet btn-small" onClick={() => setShowRecap(true)}>
               Recap
             </button>
-          </div>
-        )}
-        {room && (
-          <div className="row between">
-            <p className="tiny muted" style={{ margin: 0 }}>
-              {closed
-                ? `Closed at ${formatClock(room.closedAt!)}. Reopen to log more.`
-                : 'Closing freezes drinks and games so the recap stays put.'}
-            </p>
             <button
-              className="btn btn-ghost tiny"
-              style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
+              className="btn btn-quiet btn-small"
               onClick={() => {
                 if (closed) {
                   reopenRoom();
@@ -263,21 +225,34 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
                 }
               }}
             >
-              {closed ? 'Reopen' : 'Close room'}
+              {closed ? 'Reopen table' : 'Close table'}
             </button>
           </div>
-        )}
-      </div>
+          {closed && (
+            <p className="small dim">
+              Closed at {formatClock(room.closedAt!)}. Drinks and games are frozen; reopen to log more.
+            </p>
+          )}
+        </div>
+      )}
 
       {!room ? (
-        <div className="card">
-          <p className="muted" style={{ margin: 0 }}>Joining the room…</p>
-        </div>
+        <p className="dim joining">Pulling up a chair…</p>
       ) : (
         <>
-          <MeCard
+          {myOwed.length > 0 && !closed && (
+            <CalloutPrompt
+              owed={myOwed}
+              members={room.members}
+              meId={memberId}
+              onAnswer={resolveCallout}
+            />
+          )}
+          <Coaster
+            roomCode={roomCode}
             me={me}
             myDrinks={myDrinks}
+            since={since}
             now={now}
             onOpenProfile={() => setShowProfile(true)}
             onUndo={() => {
@@ -292,7 +267,16 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             drinks={drinks}
             meId={memberId}
             now={now}
+            since={since}
             onSelectMember={setSelectedMemberId}
+          />
+          <BannedWord
+            members={room.members}
+            callouts={callouts}
+            meId={memberId}
+            onCallOut={callOut}
+            onCancel={cancelCallout}
+            readOnly={closed}
           />
           <GamesScoreboard
             members={room.members}
@@ -302,9 +286,9 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             onReportGame={() => setShowReportMatch(true)}
             readOnly={closed}
           />
-          <Timeline members={room.members} drinks={drinks} meId={memberId} now={now} />
+          <Timeline members={room.members} drinks={drinks} meId={memberId} now={now} since={since} />
           <DrinkLog
-            drinks={drinks}
+            drinks={tonightDrinks}
             members={room.members}
             meId={memberId}
             onUndo={undoDrink}
@@ -313,9 +297,9 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         </>
       )}
 
-      <p className="tiny muted">
-        one4one is a counter, not a breathalyser or a medical device. If someone is in trouble —
-        confused, vomiting, or hard to wake — call emergency services.
+      <p className="fine footer-note">
+        one4one is a counter, not a breathalyser or a medical device. If someone is in trouble,
+        confused, vomiting or hard to wake, call emergency services.
       </p>
 
       {showProfile && me && (
@@ -358,6 +342,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
           members={room.members}
           drinks={drinks}
           matches={matches}
+          callouts={callouts}
           meId={memberId}
           now={now}
           onClose={() => setShowRecap(false)}

@@ -8,13 +8,18 @@ const num = (value: string | undefined, fallback: number): number => {
 export const config = {
   port: num(process.env.PORT, 8080),
   dataDir: path.resolve(process.env.DATA_DIR ?? './data'),
-  roomTtlHours: num(process.env.ROOM_TTL_HOURS, 48),
+  roomTtlHours: num(process.env.ROOM_TTL_HOURS, 168),
   isProduction: process.env.NODE_ENV === 'production',
 
   /** Guardrails so one room cannot exhaust the box. */
   maxMembersPerRoom: 20,
   maxDrinksPerRoom: 2000,
   maxMatchesPerRoom: 500,
+  maxCalloutsPerRoom: 1000,
+  /** Unanswered callouts one person can have waiting at once: a tab of owed shots. */
+  maxPendingCalloutsPerMember: 25,
+  /** Two taps on the same person this close together are one slip, not two. */
+  calloutDedupeMs: 15_000,
   maxSpectatorsPerRoom: 50,
   maxMessageBytes: 4096,
   /** Client messages allowed per connection per minute. */

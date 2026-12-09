@@ -6,7 +6,7 @@ Counts, standard drinks, pace and a rough BAC estimate update live for the whole
 room.
 
 No accounts, no passwords: the room code is the invitation, and rooms delete
-themselves after two days of inactivity.
+themselves after a week of inactivity.
 
 > **one4one is a counter, not a breathalyser.** The BAC number is a Widmark
 > estimate from your weight, the time and how much you have logged. It ignores
@@ -59,7 +59,7 @@ npm start        # production mode: one process, one port
 
 ## Deploying
 
-See [`docs/DEPLOY.md`](docs/DEPLOY.md) — systemd or Docker Compose on a Droplet,
+Live at https://drinks.colehunt.com. See [`docs/DEPLOY.md`](docs/DEPLOY.md): Docker on the shared droplet behind host nginx,
 with the nginx config the WebSocket needs.
 
 ## Privacy

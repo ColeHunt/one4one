@@ -5,6 +5,8 @@ import { isValidId, isValidRoomCode, normaliseRoomCode } from './ids.js';
 import {
   RoomError,
   addDrink,
+  callOut,
+  cancelCallout,
   closeRoom,
   getRoomState,
   getWatchState,
@@ -13,6 +15,7 @@ import {
   renameRoom,
   reopenRoom,
   reportMatch,
+  resolveCallout,
   resolveWatchToken,
   retractMatch,
   updateProfile,
@@ -187,6 +190,27 @@ function handleMessage(session: Session, raw: string): void {
       case 'reopen_room': {
         const { roomCode, memberId } = requireJoined(session);
         reopenRoom(roomCode, memberId, now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'call_out': {
+        const { roomCode, memberId } = requireJoined(session);
+        callOut(roomCode, memberId, String(message.targetId ?? ''), now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'resolve_callout': {
+        const { roomCode, memberId } = requireJoined(session);
+        resolveCallout(roomCode, memberId, String(message.calloutId ?? ''), message.took === true, now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'cancel_callout': {
+        const { roomCode, memberId } = requireJoined(session);
+        cancelCallout(roomCode, memberId, String(message.calloutId ?? ''), now);
         broadcastRoom(roomCode);
         return;
       }

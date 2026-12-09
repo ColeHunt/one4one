@@ -4,6 +4,7 @@ import { generateId, generateRoomCode } from './ids.js';
 import { resolveStandardDrinks } from '../../shared/src/drinks.js';
 import { getGameType } from '../../shared/src/games.js';
 import type {
+  Callout,
   Drink,
   Match,
   Member,
@@ -198,13 +199,20 @@ export function joinRoom(
   if (!roomExists(code)) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const existing = db
-    .prepare('SELECT * FROM members WHERE id = ? AND room_code = ?')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.id = ? AND m.room_code = ?')
     .get(memberId, code) as MemberRow | undefined;
 
   if (existing) {
     const cleanName = sanitiseName(name);
     if (cleanName !== existing.name) {
-      db.prepare('UPDATE members SET name = ? WHERE id = ?').run(cleanName, memberId);
+      // Scoped to this room too — id alone is a device's bearer token, not a
+      // unique row, so without room_code this would also rename that device
+      // in every other room it has joined.
+      db.prepare('UPDATE members SET name = ? WHERE id = ? AND room_code = ?').run(
+        cleanName,
+        memberId,
+        code,
+      );
       existing.name = cleanName;
     }
     touch(code, now);
@@ -231,6 +239,8 @@ export function joinRoom(
     color,
     weightKg: null,
     sex: 'unspecified',
+    heightCm: null,
+    ageYears: null,
     shareBac: true,
     joinedAt: now,
   };
@@ -421,10 +431,148 @@ export function updateProfile(
     values.push(patch.shareBac ? 1 : 0);
   }
 
-  if (sets.length === 0) return;
-  values.push(memberId, code);
-  db.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ? AND room_code = ?`).run(...values);
+  // Optional body inputs live in member_body; out-of-range values store nothing.
+  const bodySets: string[] = [];
+  const bodyValues: unknown[] = [];
+  if (patch.heightCm !== undefined) {
+    const height = numberOrNull(patch.heightCm);
+    bodySets.push('height_cm = ?');
+    bodyValues.push(height != null && height >= 120 && height <= 230 ? height : null);
+  }
+  if (patch.ageYears !== undefined) {
+    const age = numberOrNull(patch.ageYears);
+    bodySets.push('age_years = ?');
+    bodyValues.push(age != null && age >= 18 && age <= 100 ? Math.round(age) : null);
+  }
+
+  if (sets.length === 0 && bodySets.length === 0) return;
+  if (sets.length > 0) {
+    values.push(memberId, code);
+    db.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ? AND room_code = ?`).run(...values);
+  }
+  if (bodySets.length > 0) {
+    db.prepare('INSERT OR IGNORE INTO member_body (member_id, room_code) VALUES (?, ?)').run(memberId, code);
+    db.prepare(`UPDATE member_body SET ${bodySets.join(', ')} WHERE member_id = ? AND room_code = ?`).run(
+      ...bodyValues,
+      memberId,
+      code,
+    );
+  }
   touch(code, now);
+}
+
+/**
+ * Calls someone out for saying the banned word. It stays pending until they
+ * answer on their own phone, so nobody gets a shot logged on their tab
+ * without agreeing to it. Pending callouts stack up as a tab of owed shots.
+ *
+ * Two people tapping on the same slip at once is one callout: a second one on
+ * the same person within a few seconds returns the first instead.
+ */
+export function callOut(code: string, callerId: string, targetId: string, now = Date.now()): Callout {
+  const db = getDb();
+  if (!isMember(code, callerId)) throw new RoomError('not_joined', 'Join the room first');
+  requireOpen(code);
+  if (!isMember(code, targetId)) throw new RoomError('bad_request', "That person isn't at this table");
+
+  const recent = db
+    .prepare(
+      'SELECT * FROM callouts WHERE room_code = ? AND target_id = ? AND called_at > ? ORDER BY called_at DESC LIMIT 1',
+    )
+    .get(code, targetId, now - config.calloutDedupeMs) as CalloutRow | undefined;
+  if (recent) return toCallout(recent);
+
+  const pending = (
+    db
+      .prepare("SELECT COUNT(*) AS n FROM callouts WHERE room_code = ? AND target_id = ? AND status = 'pending'")
+      .get(code, targetId) as { n: number }
+  ).n;
+  if (pending >= config.maxPendingCalloutsPerMember) {
+    throw new RoomError('bad_request', `They already owe ${config.maxPendingCalloutsPerMember} shots. Let them catch up first.`);
+  }
+  const total = (
+    db.prepare('SELECT COUNT(*) AS n FROM callouts WHERE room_code = ?').get(code) as { n: number }
+  ).n;
+  if (total >= config.maxCalloutsPerRoom) {
+    throw new RoomError('bad_request', 'This table has logged too many callouts');
+  }
+
+  const id = generateId();
+  db.prepare(
+    `INSERT INTO callouts (id, room_code, target_id, caller_id, called_at, status)
+     VALUES (?, ?, ?, ?, ?, 'pending')`,
+  ).run(id, code, targetId, callerId, now);
+  touch(code, now);
+  return { id, targetId, callerId, calledAt: now, status: 'pending', resolvedAt: null };
+}
+
+/**
+ * The caught person answers. "Took it" logs a shot on their own tab and counts
+ * the penalty; "Didn't say it" drops the callout. Only the target can answer.
+ */
+export function resolveCallout(
+  code: string,
+  memberId: string,
+  calloutId: string,
+  took: boolean,
+  now = Date.now(),
+): void {
+  const db = getDb();
+  if (!isMember(code, memberId)) throw new RoomError('not_joined', 'Join the room first');
+  const row = db
+    .prepare("SELECT id FROM callouts WHERE id = ? AND room_code = ? AND target_id = ? AND status = 'pending'")
+    .get(calloutId, code, memberId);
+  if (!row) return;
+
+  if (!took) {
+    db.prepare('DELETE FROM callouts WHERE id = ?').run(calloutId);
+    touch(code, now);
+    return;
+  }
+  const shot = addDrink(code, memberId, { kind: 'shot' }, now);
+  db.prepare("UPDATE callouts SET status = 'taken', resolved_at = ?, drink_id = ? WHERE id = ?").run(
+    now,
+    shot.id,
+    calloutId,
+  );
+  touch(code, now);
+}
+
+/** The caller takes back a callout nobody has answered yet. */
+export function cancelCallout(code: string, memberId: string, calloutId: string, now = Date.now()): void {
+  const db = getDb();
+  if (!isMember(code, memberId)) throw new RoomError('not_joined', 'Join the room first');
+  const result = db
+    .prepare("DELETE FROM callouts WHERE id = ? AND room_code = ? AND caller_id = ? AND status = 'pending'")
+    .run(calloutId, code, memberId);
+  if (result.changes > 0) touch(code, now);
+}
+
+function calloutsFor(code: string): Callout[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM callouts WHERE room_code = ? ORDER BY called_at ASC')
+    .all(code) as CalloutRow[];
+  return rows.map(toCallout);
+}
+
+function toCallout(row: CalloutRow): Callout {
+  return {
+    id: row.id,
+    targetId: row.target_id,
+    callerId: row.caller_id,
+    calledAt: row.called_at,
+    status: row.status === 'taken' ? 'taken' : 'pending',
+    resolvedAt: row.resolved_at,
+  };
+}
+
+interface CalloutRow {
+  id: string;
+  target_id: string;
+  caller_id: string;
+  called_at: number;
+  status: string;
+  resolved_at: number | null;
 }
 
 /**
@@ -441,7 +589,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT * FROM members WHERE room_code = ? ORDER BY joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')
@@ -457,12 +605,13 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
     members: memberRows.map((row) => {
       const member = toMember(row);
       if (!member.shareBac && member.id !== viewerId) {
-        return { ...member, weightKg: null, sex: 'unspecified' };
+        return redactBody(member);
       }
       return member;
     }),
     drinks: drinkRows.map(toDrink),
     matches: matchRows.map(toMatch),
+    callouts: calloutsFor(code),
     watchToken: watchTokenFor(code),
     closedAt: closedAtFor(code),
     name: roomNameFor(code),
@@ -485,7 +634,7 @@ export function getWatchState(code: string): WatchState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT * FROM members WHERE room_code = ? ORDER BY joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')
@@ -498,11 +647,12 @@ export function getWatchState(code: string): WatchState {
     rev: room.rev,
     members: memberRows.map((row) => {
       const member = toMember(row);
-      if (!member.shareBac) return { ...member, weightKg: null, sex: 'unspecified' };
+      if (!member.shareBac) return redactBody(member);
       return member;
     }),
     drinks: drinkRows.map(toDrink),
     matches: matchRows.map(toMatch),
+    callouts: calloutsFor(code),
     closedAt: closedAtFor(code),
     name: roomNameFor(code),
   };
@@ -523,6 +673,10 @@ export function purgeStaleRooms(ttlHours = config.roomTtlHours, now = Date.now()
   db.prepare('DELETE FROM room_closures WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM room_names WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
+    .run(cutoff);
+  db.prepare('DELETE FROM callouts WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
+    .run(cutoff);
+  db.prepare('DELETE FROM member_body WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM members WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
@@ -551,6 +705,8 @@ interface MemberRow {
   sex: string;
   share_bac: number;
   joined_at: number;
+  height_cm: number | null;
+  age_years: number | null;
 }
 
 interface DrinkRow {
@@ -581,9 +737,16 @@ function toMember(row: MemberRow): Member {
     color: row.color,
     weightKg: row.weight_kg,
     sex: (SEXES.includes(row.sex as Sex) ? row.sex : 'unspecified') as Sex,
+    heightCm: row.height_cm ?? null,
+    ageYears: row.age_years ?? null,
     shareBac: row.share_bac === 1,
     joinedAt: row.joined_at,
   };
+}
+
+/** Everything that would let someone recompute an estimate the member chose not to share. */
+function redactBody(member: Member): Member {
+  return { ...member, weightKg: null, sex: 'unspecified', heightCm: null, ageYears: null };
 }
 
 function toDrink(row: DrinkRow): Drink {

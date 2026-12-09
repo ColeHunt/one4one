@@ -40,6 +40,8 @@ describe('game catalog', () => {
       'boom_cup',
       'flip_cup',
       'ring_of_fire',
+      'cocaine',
+      'iced',
     ]);
   });
 });

@@ -4,6 +4,8 @@ import { isValidRoomCode, normaliseRoomCode } from '../src/ids.js';
 import {
   RoomError,
   addDrink,
+  callOut,
+  cancelCallout,
   closeRoom,
   createRoom,
   getRoomState,
@@ -14,6 +16,7 @@ import {
   renameRoom,
   reopenRoom,
   reportMatch,
+  resolveCallout,
   resolveWatchToken,
   retractMatch,
   sanitiseName,
@@ -83,6 +86,28 @@ describe('joining', () => {
     expect(sanitiseName('   ')).toBe('Someone');
     expect(sanitiseName(undefined)).toBe('Someone');
     expect(sanitiseName('a'.repeat(100))).toHaveLength(24);
+  });
+
+  it('lets the same device belong to more than one room at once', () => {
+    const first = createRoom();
+    const second = createRoom();
+    joinRoom(first, ALICE, 'Alice');
+    expect(() => joinRoom(second, ALICE, 'Alice')).not.toThrow();
+
+    expect(getRoomState(first, ALICE).members).toHaveLength(1);
+    expect(getRoomState(second, ALICE).members).toHaveLength(1);
+  });
+
+  it('renaming on rejoin only touches the room being rejoined', () => {
+    const first = createRoom();
+    const second = createRoom();
+    joinRoom(first, ALICE, 'Alice');
+    joinRoom(second, ALICE, 'Alice');
+
+    joinRoom(second, ALICE, 'Ali');
+
+    expect(getRoomState(second, ALICE).members[0]!.name).toBe('Ali');
+    expect(getRoomState(first, ALICE).members[0]!.name).toBe('Alice');
   });
 });
 
@@ -179,6 +204,46 @@ describe('profiles', () => {
     expect(asAlice.sex).toBe('female');
   });
 
+  it('stores height and age, and drops values outside the model', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    updateProfile(code, ALICE, { heightCm: 170, ageYears: 29 });
+    let me = getRoomState(code, ALICE).members[0]!;
+    expect(me.heightCm).toBe(170);
+    expect(me.ageYears).toBe(29);
+
+    updateProfile(code, ALICE, { heightCm: 40, ageYears: 12 });
+    me = getRoomState(code, ALICE).members[0]!;
+    expect(me.heightCm).toBeNull();
+    expect(me.ageYears).toBeNull();
+  });
+
+  it('keeps height per table for a device that is in two tables', () => {
+    const first = createRoom();
+    const second = createRoom();
+    joinRoom(first, ALICE, 'Alice');
+    joinRoom(second, ALICE, 'Alice');
+    updateProfile(first, ALICE, { heightCm: 170 });
+    updateProfile(second, ALICE, { heightCm: 180 });
+    expect(getRoomState(first, ALICE).members[0]!.heightCm).toBe(170);
+    expect(getRoomState(second, ALICE).members[0]!.heightCm).toBe(180);
+  });
+
+  it('redacts height and age along with weight when BAC is private', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    updateProfile(code, ALICE, { weightKg: 70, heightCm: 170, ageYears: 29, shareBac: false });
+
+    const asBob = getRoomState(code, BOB).members.find((m) => m.id === ALICE)!;
+    expect(asBob.heightCm).toBeNull();
+    expect(asBob.ageYears).toBeNull();
+    const asSpectator = getWatchState(code).members.find((m) => m.id === ALICE)!;
+    expect(asSpectator.heightCm).toBeNull();
+    expect(asSpectator.ageYears).toBeNull();
+    expect(getRoomState(code, ALICE).members.find((m) => m.id === ALICE)!.heightCm).toBe(170);
+  });
+
   it('keeps counts visible even when BAC is private', () => {
     const code = createRoom();
     joinRoom(code, ALICE, 'Alice');
@@ -186,6 +251,116 @@ describe('profiles', () => {
     updateProfile(code, ALICE, { shareBac: false });
     addDrink(code, ALICE, { kind: 'beer' });
     expect(getRoomState(code, BOB).drinks).toHaveLength(1);
+  });
+});
+
+describe('banned-word callouts', () => {
+  function table() {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    return code;
+  }
+
+  it('starts pending and logs nothing until the caught person answers', () => {
+    const code = table();
+    callOut(code, ALICE, BOB);
+    const state = getRoomState(code, ALICE);
+    expect(state.callouts).toHaveLength(1);
+    expect(state.callouts[0]).toMatchObject({ targetId: BOB, callerId: ALICE, status: 'pending' });
+    expect(state.drinks).toHaveLength(0);
+  });
+
+  it('logs a shot on their tab when they take it', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, id, true);
+    const state = getRoomState(code, BOB);
+    expect(state.callouts[0]!.status).toBe('taken');
+    expect(state.drinks).toHaveLength(1);
+    expect(state.drinks[0]).toMatchObject({ memberId: BOB, kind: 'shot' });
+  });
+
+  it('drops the callout when they say they did not say it', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, id, false);
+    expect(getRoomState(code, BOB).callouts).toHaveLength(0);
+  });
+
+  it('only lets the caught person answer', () => {
+    const code = table();
+    const { id } = callOut(code, ALICE, BOB);
+    resolveCallout(code, ALICE, id, true);
+    expect(getRoomState(code, ALICE).callouts[0]!.status).toBe('pending');
+    expect(getRoomState(code, ALICE).drinks).toHaveLength(0);
+  });
+
+  it('lets only the caller cancel, and only while pending', () => {
+    const code = table();
+    const first = callOut(code, ALICE, BOB);
+    cancelCallout(code, BOB, first.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(1);
+    cancelCallout(code, ALICE, first.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(0);
+
+    const second = callOut(code, ALICE, BOB);
+    resolveCallout(code, BOB, second.id, true);
+    cancelCallout(code, ALICE, second.id);
+    expect(getRoomState(code, ALICE).callouts).toHaveLength(1);
+  });
+
+  it('rejects calling out someone who is not at the table', () => {
+    const code = table();
+    expect(() => callOut(code, ALICE, STRANGER)).toThrow(RoomError);
+  });
+
+  it('stacks separate slips into a tab of owed shots', () => {
+    const code = table();
+    const start = Date.now();
+    callOut(code, ALICE, BOB, start);
+    callOut(code, ALICE, BOB, start + 60_000);
+    callOut(code, ALICE, BOB, start + 120_000);
+    const owed = getRoomState(code, BOB).callouts.filter((c) => c.status === 'pending');
+    expect(owed).toHaveLength(3);
+  });
+
+  it('counts two quick taps on the same slip once, even from different people', () => {
+    const code = table();
+    joinRoom(code, CARA, 'Cara');
+    const start = Date.now();
+    const first = callOut(code, ALICE, BOB, start);
+    const second = callOut(code, CARA, BOB, start + 5_000);
+    expect(second.id).toBe(first.id);
+    expect(getRoomState(code, BOB).callouts).toHaveLength(1);
+  });
+
+  it('caps how many shots one person can owe', () => {
+    const code = table();
+    const start = Date.now();
+    for (let i = 0; i < 25; i += 1) callOut(code, ALICE, BOB, start + i * 60_000);
+    expect(() => callOut(code, ALICE, BOB, start + 26 * 60_000)).toThrow(RoomError);
+  });
+
+  it('is frozen when the table is closed', () => {
+    const code = table();
+    closeRoom(code, ALICE);
+    expect(() => callOut(code, ALICE, BOB)).toThrow(RoomError);
+  });
+
+  it('shows callouts to spectators', () => {
+    const code = table();
+    callOut(code, ALICE, BOB);
+    expect(getWatchState(code).callouts).toHaveLength(1);
+  });
+
+  it('purges callouts along with their table', () => {
+    const now = Date.now();
+    const code = createRoom(now - 10 * 24 * 3_600_000);
+    joinRoom(code, ALICE, 'Alice', now - 10 * 24 * 3_600_000);
+    joinRoom(code, BOB, 'Bob', now - 10 * 24 * 3_600_000);
+    callOut(code, ALICE, BOB, now - 10 * 24 * 3_600_000);
+    expect(purgeStaleRooms(168, now)).toBe(1);
   });
 });
 

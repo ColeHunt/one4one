@@ -8,6 +8,7 @@ interface ProfileSheetProps {
 }
 
 const KG_PER_LB = 0.453592;
+const CM_PER_IN = 2.54;
 
 export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
   const [name, setName] = useState(me.name);
@@ -16,6 +17,12 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
     me.weightKg == null ? '' : String(Math.round(me.weightKg / KG_PER_LB)),
   );
   const [sex, setSex] = useState<Sex>(me.sex);
+  // Height follows the weight unit: feet and inches with lb, centimetres with kg.
+  const totalInches = me.heightCm == null ? null : Math.round(me.heightCm / CM_PER_IN);
+  const [feet, setFeet] = useState(totalInches == null ? '' : String(Math.floor(totalInches / 12)));
+  const [inches, setInches] = useState(totalInches == null ? '' : String(totalInches % 12));
+  const [cm, setCm] = useState(me.heightCm == null ? '' : String(Math.round(me.heightCm)));
+  const [age, setAge] = useState(me.ageYears == null ? '' : String(me.ageYears));
   const [shareBac, setShareBac] = useState(me.shareBac);
 
   function changeUnit(next: 'kg' | 'lb') {
@@ -24,10 +31,31 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
     if (Number.isFinite(value) && value > 0) {
       setWeight(String(Math.round(next === 'kg' ? value * KG_PER_LB : value / KG_PER_LB)));
     }
+    const height = heightCm();
+    if (height != null) {
+      const total = Math.round(height / CM_PER_IN);
+      setCm(String(Math.round(height)));
+      setFeet(String(Math.floor(total / 12)));
+      setInches(String(total % 12));
+    }
     setUnit(next);
   }
 
+  function heightCm(): number | null {
+    if (unit === 'kg') {
+      const value = Number(cm);
+      return cm.trim() !== '' && Number.isFinite(value) && value > 0 ? value : null;
+    }
+    const ft = Number(feet || 0);
+    const inch = Number(inches || 0);
+    if (!Number.isFinite(ft) || !Number.isFinite(inch) || (feet.trim() === '' && inches.trim() === '')) return null;
+    const total = ft * 12 + inch;
+    return total > 0 ? total * CM_PER_IN : null;
+  }
+
   function save() {
+    const enteredAge = Number(age);
+    const ageYears = age.trim() !== '' && Number.isFinite(enteredAge) && enteredAge > 0 ? enteredAge : null;
     const entered = Number(weight);
     const weightKg =
       Number.isFinite(entered) && entered > 0
@@ -35,7 +63,7 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
           ? entered
           : entered * KG_PER_LB
         : null;
-    onSave({ name: name.trim() || 'Someone', weightKg, sex, shareBac });
+    onSave({ name: name.trim() || 'Someone', weightKg, sex, heightCm: heightCm(), ageYears, shareBac });
     onClose();
   }
 
@@ -101,13 +129,68 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
           </p>
         </div>
 
+        <div className="field">
+          <span>Height and age (optional, for a closer estimate)</span>
+          <div className="row">
+            {unit === 'lb' ? (
+              <>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="4"
+                  max="7"
+                  value={feet}
+                  onChange={(event) => setFeet(event.target.value)}
+                  placeholder="ft"
+                  aria-label="Height, feet"
+                />
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="11"
+                  value={inches}
+                  onChange={(event) => setInches(event.target.value)}
+                  placeholder="in"
+                  aria-label="Height, inches"
+                />
+              </>
+            ) : (
+              <input
+                type="number"
+                inputMode="numeric"
+                min="120"
+                max="230"
+                value={cm}
+                onChange={(event) => setCm(event.target.value)}
+                placeholder="cm"
+                aria-label="Height, centimetres"
+              />
+            )}
+            <input
+              type="number"
+              inputMode="numeric"
+              min="18"
+              max="100"
+              value={age}
+              onChange={(event) => setAge(event.target.value)}
+              placeholder="age"
+              aria-label="Age in years"
+            />
+          </div>
+          <p className="tiny muted" style={{ margin: 0 }}>
+            Height and age estimate how much of your body is water, which is where alcohol
+            spreads. Without them the estimate uses an average for your weight.
+          </p>
+        </div>
+
         <label className="row between" style={{ gap: '1rem' }}>
           <span>
             Share my estimate with the room
             <br />
             <span className="tiny muted">
-              Off means others still see your counts, but not your BAC estimate — and your weight
-              is never sent to their devices.
+              Off means others still see your counts, but not your BAC estimate, and your weight,
+              height and age are never sent to their devices.
             </span>
           </span>
           <input

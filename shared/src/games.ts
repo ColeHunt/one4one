@@ -18,6 +18,8 @@ export const GAME_TYPES: GameType[] = [
   { key: 'boom_cup', label: 'Boom Cup', emoji: '💥' },
   { key: 'flip_cup', label: 'Flip Cup', emoji: '🥤' },
   { key: 'ring_of_fire', label: 'Ring of Fire', emoji: '🔥' },
+  { key: 'cocaine', label: 'Cocaine', emoji: '❄️' },
+  { key: 'iced', label: 'Iced', emoji: '🧊' },
 ];
 
 const GAME_TYPES_BY_KEY = new Map(GAME_TYPES.map((t) => [t.key, t]));
