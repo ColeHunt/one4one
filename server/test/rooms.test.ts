@@ -315,10 +315,31 @@ describe('banned-word callouts', () => {
     expect(() => callOut(code, ALICE, STRANGER)).toThrow(RoomError);
   });
 
-  it('caps how many unanswered callouts one person can have', () => {
+  it('stacks separate slips into a tab of owed shots', () => {
     const code = table();
-    for (let i = 0; i < 5; i += 1) callOut(code, ALICE, BOB);
-    expect(() => callOut(code, ALICE, BOB)).toThrow(RoomError);
+    const start = Date.now();
+    callOut(code, ALICE, BOB, start);
+    callOut(code, ALICE, BOB, start + 60_000);
+    callOut(code, ALICE, BOB, start + 120_000);
+    const owed = getRoomState(code, BOB).callouts.filter((c) => c.status === 'pending');
+    expect(owed).toHaveLength(3);
+  });
+
+  it('counts two quick taps on the same slip once, even from different people', () => {
+    const code = table();
+    joinRoom(code, CARA, 'Cara');
+    const start = Date.now();
+    const first = callOut(code, ALICE, BOB, start);
+    const second = callOut(code, CARA, BOB, start + 5_000);
+    expect(second.id).toBe(first.id);
+    expect(getRoomState(code, BOB).callouts).toHaveLength(1);
+  });
+
+  it('caps how many shots one person can owe', () => {
+    const code = table();
+    const start = Date.now();
+    for (let i = 0; i < 25; i += 1) callOut(code, ALICE, BOB, start + i * 60_000);
+    expect(() => callOut(code, ALICE, BOB, start + 26 * 60_000)).toThrow(RoomError);
   });
 
   it('is frozen when the table is closed', () => {

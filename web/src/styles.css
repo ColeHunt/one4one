@@ -1237,3 +1237,33 @@ p {
   color: var(--stout);
   font-weight: 700;
 }
+
+.owed-list {
+  list-style: none;
+  margin: 0.5rem 0 0.4rem;
+  padding: 0;
+}
+
+.owed-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.owed-list li + li {
+  border-top: 1px dashed rgb(240 138 122 / 0.3);
+}
+
+.callout-buttons .btn:not(.btn-brass) {
+  flex: 1;
+}
+
+.take-back {
+  margin-left: 0.5rem;
+  padding: 0.35rem 0.2rem;
+  color: var(--dregs);
+  text-decoration: underline;
+  font-size: 0.85rem;
+}

@@ -34,11 +34,13 @@ export function BannedWord({ members, callouts, meId, onCallOut, onCancel, readO
     <section className="section">
       <h2>Caught saying it</h2>
       <p className="small dim">
-        Say the banned word, take a shot. {readOnly ? '' : "Tap Caught when you hear it; they confirm on their phone."}
+        Say the banned word, take a shot. Faint marks are shots still owed.{' '}
+        {readOnly ? '' : 'Tap Caught every time you hear it; they confirm on their phone.'}
       </p>
       <ol className="table-list caught-list">
         {rows.map((row) => {
-          const mine = row.pending.find((callout) => callout.callerId === meId);
+          // Your most recent unanswered callout on them, if any, so you can take it back.
+          const mine = [...row.pending].reverse().find((callout) => callout.callerId === meId);
           return (
             <li key={row.member.id} className="caught-row">
               <div className="table-who">
@@ -47,33 +49,34 @@ export function BannedWord({ members, callouts, meId, onCallOut, onCancel, readO
                   {row.member.name}
                   {row.member.id === meId && <span className="dim"> (you)</span>}
                 </span>
-                {row.taken > 0 ? (
-                  <Tally count={row.taken} color="#f08a7a" size="sm" max={30} />
+                {row.taken + row.pending.length > 0 ? (
+                  // Taken shots in full ink; owed ones faint until they're paid off.
+                  <Tally count={row.taken} pending={row.pending.length} color="#f08a7a" size="sm" max={30} />
                 ) : (
                   <span className="dim small">Clean so far</span>
                 )}
                 {row.pending.length > 0 && (
                   <span className="small caught-waiting">
-                    Waiting on {row.member.id === meId ? 'you' : row.member.name}
-                    {row.pending.length > 1 ? ` (${row.pending.length})` : ''}, called by{' '}
+                    {row.member.id === meId ? 'You owe' : 'Owes'} {row.pending.length} shot
+                    {row.pending.length === 1 ? '' : 's'}, caught by{' '}
                     {[...new Set(row.pending.map((callout) => nameOf(callout.callerId)))].join(', ')}
+                    {mine && !readOnly && (
+                      <button className="take-back" onClick={() => onCancel(mine.id)}>
+                        Take back
+                      </button>
+                    )}
                   </span>
                 )}
               </div>
               <div className="caught-actions">
-                <span className="table-std" aria-label={`${row.taken} shots`}>
+                <span className="table-std" aria-label={`${row.taken} shots taken`}>
                   {row.taken}
                 </span>
-                {!readOnly &&
-                  (mine ? (
-                    <button className="btn btn-quiet btn-small" onClick={() => onCancel(mine.id)}>
-                      Take it back
-                    </button>
-                  ) : (
-                    <button className="btn btn-small caught-btn" onClick={() => onCallOut(row.member.id)}>
-                      {row.member.id === meId ? 'I said it' : 'Caught'}
-                    </button>
-                  ))}
+                {!readOnly && (
+                  <button className="btn btn-small caught-btn" onClick={() => onCallOut(row.member.id)}>
+                    {row.member.id === meId ? 'I said it' : 'Caught'}
+                  </button>
+                )}
               </div>
             </li>
           );

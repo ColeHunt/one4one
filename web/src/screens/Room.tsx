@@ -81,7 +81,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   // One table lasts a whole trip; counts reset at 6 AM each day.
   const since = nightStart(now);
   const tonightDrinks = useMemo(() => drinks.filter((drink) => drink.consumedAt >= since), [drinks, since]);
-  const myPendingCallout = callouts.find((callout) => callout.targetId === memberId && callout.status === 'pending');
+  const myOwed = callouts.filter((callout) => callout.targetId === memberId && callout.status === 'pending');
 
   const myDrinks = useMemo(
     () => drinks.filter((drink) => drink.memberId === memberId),
@@ -240,9 +240,9 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         <p className="dim joining">Pulling up a chair…</p>
       ) : (
         <>
-          {myPendingCallout && !closed && (
+          {myOwed.length > 0 && !closed && (
             <CalloutPrompt
-              callout={myPendingCallout}
+              owed={myOwed}
               members={room.members}
               meId={memberId}
               onAnswer={resolveCallout}

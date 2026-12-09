@@ -464,7 +464,10 @@ export function updateProfile(
 /**
  * Calls someone out for saying the banned word. It stays pending until they
  * answer on their own phone, so nobody gets a shot logged on their tab
- * without agreeing to it.
+ * without agreeing to it. Pending callouts stack up as a tab of owed shots.
+ *
+ * Two people tapping on the same slip at once is one callout: a second one on
+ * the same person within a few seconds returns the first instead.
  */
 export function callOut(code: string, callerId: string, targetId: string, now = Date.now()): Callout {
   const db = getDb();
@@ -472,13 +475,20 @@ export function callOut(code: string, callerId: string, targetId: string, now = 
   requireOpen(code);
   if (!isMember(code, targetId)) throw new RoomError('bad_request', "That person isn't at this table");
 
+  const recent = db
+    .prepare(
+      'SELECT * FROM callouts WHERE room_code = ? AND target_id = ? AND called_at > ? ORDER BY called_at DESC LIMIT 1',
+    )
+    .get(code, targetId, now - config.calloutDedupeMs) as CalloutRow | undefined;
+  if (recent) return toCallout(recent);
+
   const pending = (
     db
       .prepare("SELECT COUNT(*) AS n FROM callouts WHERE room_code = ? AND target_id = ? AND status = 'pending'")
       .get(code, targetId) as { n: number }
   ).n;
   if (pending >= config.maxPendingCalloutsPerMember) {
-    throw new RoomError('bad_request', 'They already have callouts waiting. Let them answer first.');
+    throw new RoomError('bad_request', `They already owe ${config.maxPendingCalloutsPerMember} shots. Let them catch up first.`);
   }
   const total = (
     db.prepare('SELECT COUNT(*) AS n FROM callouts WHERE room_code = ?').get(code) as { n: number }
@@ -542,14 +552,18 @@ function calloutsFor(code: string): Callout[] {
   const rows = getDb()
     .prepare('SELECT * FROM callouts WHERE room_code = ? ORDER BY called_at ASC')
     .all(code) as CalloutRow[];
-  return rows.map((row) => ({
+  return rows.map(toCallout);
+}
+
+function toCallout(row: CalloutRow): Callout {
+  return {
     id: row.id,
     targetId: row.target_id,
     callerId: row.caller_id,
     calledAt: row.called_at,
     status: row.status === 'taken' ? 'taken' : 'pending',
     resolvedAt: row.resolved_at,
-  }));
+  };
 }
 
 interface CalloutRow {

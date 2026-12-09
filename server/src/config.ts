@@ -16,8 +16,10 @@ export const config = {
   maxDrinksPerRoom: 2000,
   maxMatchesPerRoom: 500,
   maxCalloutsPerRoom: 1000,
-  /** Unanswered callouts one person can have waiting at once. */
-  maxPendingCalloutsPerMember: 5,
+  /** Unanswered callouts one person can have waiting at once: a tab of owed shots. */
+  maxPendingCalloutsPerMember: 25,
+  /** Two taps on the same person this close together are one slip, not two. */
+  calloutDedupeMs: 15_000,
   maxSpectatorsPerRoom: 50,
   maxMessageBytes: 4096,
   /** Client messages allowed per connection per minute. */
