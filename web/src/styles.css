@@ -113,6 +113,12 @@ p {
   padding: calc(1.25rem + var(--safe-top)) 1.1rem calc(2rem + var(--safe-bottom));
 }
 
+/* The wall and the tilted coaster's shadow are wider than the screen; never
+   let them scroll the page sideways. */
+#root {
+  overflow-x: clip;
+}
+
 .dim {
   color: var(--dregs);
 }
@@ -249,7 +255,8 @@ p {
 }
 
 .table-chip .dim,
-.table-name-btn .dim {
+.table-name-btn .dim,
+.table-bar .dim {
   color: #cfc1ab;
 }
 
@@ -303,11 +310,12 @@ p {
 .joining {
   text-align: center;
   padding: 4rem 0;
+  color: var(--foam);
 }
 
 /* ---- the coaster ---- */
 .coaster-section {
-  padding: 1rem 0 1.4rem;
+  padding: 2rem 0 1.4rem;
 }
 
 .coaster {
@@ -815,19 +823,30 @@ p {
   pointer-events: none;
   background:
     linear-gradient(to bottom, rgb(28 21 18 / 0.32), rgb(28 21 18 / 0.3) calc(var(--safe-top) + 10rem), rgb(28 21 18 / 0.8) calc(var(--safe-top) + 15rem), var(--stout) calc(var(--safe-top) + 18.5rem)),
-    url("./assets/wall.webp") center top / cover no-repeat,
+    url("./assets/wall.webp") center top / max(52rem, 100%) auto no-repeat,
     var(--stout);
 }
 
-/* On the table page the wall starts below the header and its buttons (which
-   move down with the notch), so they always sit on plain dark, and shows only
-   around the coaster. */
-.pub-wall-room {
-  top: calc(var(--safe-top) + 8.5rem);
-  height: 24rem;
+/* On the table page the wall hangs behind your coaster and moves with it, so
+   whatever sits above (the header, a closed-table note, a callout) or below
+   (the readout) is always on plain dark. */
+.coaster-section {
+  position: relative;
+}
+
+.coaster-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 23rem;
+  transform: translateX(-50%);
+  z-index: -1;
+  pointer-events: none;
   background:
-    linear-gradient(to bottom, var(--stout), rgb(28 21 18 / 0.25) 3rem, rgb(28 21 18 / 0.25) 17.5rem, var(--stout) 23rem),
-    url("./assets/wall.webp") center top / cover no-repeat,
+    linear-gradient(to bottom, var(--stout), rgb(28 21 18 / 0.25) 3rem, rgb(28 21 18 / 0.25) 17rem, var(--stout) 22.5rem),
+    url("./assets/wall.webp") center top / max(52rem, 100%) auto no-repeat,
     var(--stout);
 }
 
