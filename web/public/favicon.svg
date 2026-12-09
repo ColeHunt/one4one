@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The one4one beer mat, simplified for tab size: brick-red rim, a glass ring, two pints clinking. -->
+  <circle cx="32" cy="32" r="31" fill="#e4d9c3"/>
+  <circle cx="32" cy="32" r="27.5" fill="none" stroke="#a2402b" stroke-width="2.6"/>
+  <circle cx="36" cy="35" r="21" fill="none" stroke="#7a4b22" stroke-opacity=".28" stroke-width="2" stroke-dasharray="80 8 30 14"/>
+  <g stroke="#a2402b" stroke-width="2.6" stroke-linejoin="round">
+    <g transform="translate(22.5 48) rotate(14)">
+      <path d="M -6 0 L -8 -24 L 8 -24 L 6 0 Z" fill="#e4d9c3"/>
+      <path d="M -7.3 -16 L 7.3 -16 L 6 0 L -6 0 Z" fill="#a2402b" fill-opacity=".45" stroke="none"/>
+      <path d="M -8.5 -24 q -1 -5 4 -5 q 4 -4 8 0 q 5 -1 5 5 Z" fill="#e4d9c3"/>
+    </g>
+    <g transform="translate(41.5 48) rotate(-14) scale(-1 1)">
+      <path d="M -6 0 L -8 -24 L 8 -24 L 6 0 Z" fill="#e4d9c3"/>
+      <path d="M -7.3 -16 L 7.3 -16 L 6 0 L -6 0 Z" fill="#a2402b" fill-opacity=".45" stroke="none"/>
+      <path d="M -8.5 -24 q -1 -5 4 -5 q 4 -4 8 0 q 5 -1 5 5 Z" fill="#e4d9c3"/>
+    </g>
+  </g>
+</svg>
