@@ -82,12 +82,12 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="btn btn-ghost" style={{ minHeight: 36, padding: '0.3rem 0.7rem' }} onClick={onLeave}>
-          ← Leave
+        <button className="btn btn-quiet btn-small" onClick={onLeave}>
+          Leave
         </button>
         <span className="brand">one4one</span>
-        <span className="row tiny muted" style={{ gap: '0.35rem' }}>
-          <span className={`status-dot ${status}`} aria-hidden="true" />
+        <span className={`status status-${status}`} role="status">
+          <span className="status-dot" aria-hidden="true" />
           {STATUS_LABEL[status]}
         </span>
       </header>
@@ -101,8 +101,8 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
           </div>
           <p className="tiny muted" style={{ margin: '0.3rem 0 0' }}>
             {state?.closedAt != null
-              ? "This room is closed — nobody's logging anything new."
-              : "You're viewing this room live. You can't log drinks, report games, or see the room code from here."}
+              ? "This table is closed, so nobody's logging anything new."
+              : "You're watching this table live. You can't log drinks, report games or see the table code from here."}
           </p>
         </div>
         {state && (

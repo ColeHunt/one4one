@@ -198,7 +198,7 @@ export function joinRoom(
   if (!roomExists(code)) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const existing = db
-    .prepare('SELECT * FROM members WHERE id = ? AND room_code = ?')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.id = ? AND m.room_code = ?')
     .get(memberId, code) as MemberRow | undefined;
 
   if (existing) {
@@ -231,6 +231,8 @@ export function joinRoom(
     color,
     weightKg: null,
     sex: 'unspecified',
+    heightCm: null,
+    ageYears: null,
     shareBac: true,
     joinedAt: now,
   };
@@ -421,9 +423,33 @@ export function updateProfile(
     values.push(patch.shareBac ? 1 : 0);
   }
 
-  if (sets.length === 0) return;
-  values.push(memberId, code);
-  db.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ? AND room_code = ?`).run(...values);
+  // Optional body inputs live in member_body; out-of-range values store nothing.
+  const bodySets: string[] = [];
+  const bodyValues: unknown[] = [];
+  if (patch.heightCm !== undefined) {
+    const height = numberOrNull(patch.heightCm);
+    bodySets.push('height_cm = ?');
+    bodyValues.push(height != null && height >= 120 && height <= 230 ? height : null);
+  }
+  if (patch.ageYears !== undefined) {
+    const age = numberOrNull(patch.ageYears);
+    bodySets.push('age_years = ?');
+    bodyValues.push(age != null && age >= 18 && age <= 100 ? Math.round(age) : null);
+  }
+
+  if (sets.length === 0 && bodySets.length === 0) return;
+  if (sets.length > 0) {
+    values.push(memberId, code);
+    db.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ? AND room_code = ?`).run(...values);
+  }
+  if (bodySets.length > 0) {
+    db.prepare('INSERT OR IGNORE INTO member_body (member_id, room_code) VALUES (?, ?)').run(memberId, code);
+    db.prepare(`UPDATE member_body SET ${bodySets.join(', ')} WHERE member_id = ? AND room_code = ?`).run(
+      ...bodyValues,
+      memberId,
+      code,
+    );
+  }
   touch(code, now);
 }
 
@@ -441,7 +467,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT * FROM members WHERE room_code = ? ORDER BY joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')
@@ -457,7 +483,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
     members: memberRows.map((row) => {
       const member = toMember(row);
       if (!member.shareBac && member.id !== viewerId) {
-        return { ...member, weightKg: null, sex: 'unspecified' };
+        return redactBody(member);
       }
       return member;
     }),
@@ -485,7 +511,7 @@ export function getWatchState(code: string): WatchState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT * FROM members WHERE room_code = ? ORDER BY joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')
@@ -498,7 +524,7 @@ export function getWatchState(code: string): WatchState {
     rev: room.rev,
     members: memberRows.map((row) => {
       const member = toMember(row);
-      if (!member.shareBac) return { ...member, weightKg: null, sex: 'unspecified' };
+      if (!member.shareBac) return redactBody(member);
       return member;
     }),
     drinks: drinkRows.map(toDrink),
@@ -523,6 +549,8 @@ export function purgeStaleRooms(ttlHours = config.roomTtlHours, now = Date.now()
   db.prepare('DELETE FROM room_closures WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM room_names WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
+    .run(cutoff);
+  db.prepare('DELETE FROM member_body WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM members WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
@@ -551,6 +579,8 @@ interface MemberRow {
   sex: string;
   share_bac: number;
   joined_at: number;
+  height_cm: number | null;
+  age_years: number | null;
 }
 
 interface DrinkRow {
@@ -581,9 +611,16 @@ function toMember(row: MemberRow): Member {
     color: row.color,
     weightKg: row.weight_kg,
     sex: (SEXES.includes(row.sex as Sex) ? row.sex : 'unspecified') as Sex,
+    heightCm: row.height_cm ?? null,
+    ageYears: row.age_years ?? null,
     shareBac: row.share_bac === 1,
     joinedAt: row.joined_at,
   };
+}
+
+/** Everything that would let someone recompute an estimate the member chose not to share. */
+function redactBody(member: Member): Member {
+  return { ...member, weightKg: null, sex: 'unspecified', heightCm: null, ageYears: null };
 }
 
 function toDrink(row: DrinkRow): Drink {

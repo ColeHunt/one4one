@@ -103,5 +103,14 @@ function migrate(instance: Db): void {
       name       TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
+
+    -- Optional BAC inputs added after launch (same never-ALTER idiom): height
+    -- and age for Watson body water.
+    CREATE TABLE IF NOT EXISTS member_body (
+      member_id  TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+      room_code  TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+      height_cm  REAL,
+      age_years  REAL
+    );
   `);
 }

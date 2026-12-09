@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { CoasterStain } from '../components/CoasterStain.js';
+import { Tally } from '../components/Tally.js';
 import { getRecentRooms } from '../lib/identity.js';
 
 interface HomeProps {
@@ -29,7 +31,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
       const { code: newCode } = (await response.json()) as { code: string };
       onEnter(newCode, displayName);
     } catch {
-      setError('Could not start a room. Check your connection and try again.');
+      setError("Couldn't start a table. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -39,7 +41,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
     event.preventDefault();
     const cleaned = code.trim().toUpperCase();
     if (cleaned.length !== 6) {
-      setError('Room codes are six characters.');
+      setError('Table codes are six characters.');
       return;
     }
     setBusy(true);
@@ -47,7 +49,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
     try {
       const response = await fetch(`/api/rooms/${cleaned}`);
       if (!response.ok) {
-        setError('No room with that code. Check it and try again.');
+        setError('No table with that code. Check it and try again.');
         return;
       }
       onEnter(cleaned, displayName);
@@ -59,28 +61,39 @@ export function Home({ initialName, onEnter }: HomeProps) {
   }
 
   return (
-    <div className="app">
-      <div className="hero">
-        <h1>one4one</h1>
-        <p className="muted">Track the night together. One room, everyone's count.</p>
-      </div>
+    <div className="app home">
+      <header className="home-hero">
+        <div className="coaster coaster-home" aria-hidden="true">
+          <CoasterStain id="home-coaster" />
+          <svg className="coaster-print" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="91" fill="none" stroke="#2a44a0" strokeWidth="1.4" opacity="0.55" />
+            <circle cx="100" cy="100" r="87.5" fill="none" stroke="#2a44a0" strokeWidth="0.6" opacity="0.4" />
+          </svg>
+          <div className="coaster-body">
+            <Tally count={4} color="#2a44a0" />
+          </div>
+        </div>
+        <h1 className="wordmark">one4one</h1>
+        <p className="lede">
+          Keep a tab with your friends. Everyone logs from their own phone, and the whole table
+          sees the count.
+        </p>
+      </header>
 
-      <div className="card">
-        <label className="field">
-          <span>Your name</span>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Who are you?"
-            maxLength={24}
-            autoComplete="nickname"
-          />
-        </label>
-      </div>
+      <label className="field">
+        <span>Your name</span>
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="What should the table call you?"
+          maxLength={24}
+          autoComplete="nickname"
+        />
+      </label>
 
-      <div className="card stack">
+      <div className="start">
         <label className="field">
-          <span>Round name (optional)</span>
+          <span>Table name (optional)</span>
           <input
             value={roomName}
             onChange={(event) => setRoomName(event.target.value)}
@@ -88,54 +101,54 @@ export function Home({ initialName, onEnter }: HomeProps) {
             maxLength={40}
           />
         </label>
-        <button className="btn btn-primary btn-full" onClick={startRoom} disabled={busy}>
-          Start a round
+        <button className="btn btn-brass btn-full btn-big" onClick={startRoom} disabled={busy}>
+          Start a table
         </button>
-        <p className="tiny muted" style={{ margin: 0 }}>
-          You'll get a six-character code to share with everyone else.
-        </p>
+        <p className="dim small">You'll get a six-character code to share with everyone else.</p>
       </div>
 
-      <form className="card stack" onSubmit={joinRoom}>
-        <h2>Join a room</h2>
-        <input
-          className="code-input"
-          value={code}
-          onChange={(event) => setCode(event.target.value.toUpperCase().slice(0, 6))}
-          placeholder="ABC123"
-          inputMode="text"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label="Room code"
-        />
-        <button className="btn btn-full" type="submit" disabled={busy}>
-          Join
-        </button>
+      <form className="join" onSubmit={joinRoom}>
+        <h2>Join a table</h2>
+        <div className="join-row">
+          <input
+            className="code-input"
+            value={code}
+            onChange={(event) => setCode(event.target.value.toUpperCase().slice(0, 6))}
+            placeholder="ABC123"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Table code"
+          />
+          <button className="btn" type="submit" disabled={busy}>
+            Join
+          </button>
+        </div>
       </form>
 
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
       {recent.length > 0 && (
-        <div className="card">
-          <h2>Recent</h2>
-          <div className="stack">
+        <section className="recent">
+          <h2>Back to a recent table</h2>
+          <div className="recent-list">
             {recent.map((room) => (
-              <button
-                key={room.code}
-                className="btn btn-ghost btn-full"
-                onClick={() => onEnter(room.code, displayName)}
-              >
+              <button key={room.code} className="btn btn-quiet code" onClick={() => onEnter(room.code, displayName)}>
                 {room.code}
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {error && <p className="tiny" style={{ color: 'var(--danger)' }}>{error}</p>}
-
-      <p className="tiny muted">
-        Anyone with the room code can see the room. Rooms are deleted automatically after two days
-        of inactivity.
+      <p className="fine footer-note">
+        Anyone with the code can see the table. Tables are deleted automatically after two days
+        without activity.
       </p>
     </div>
   );

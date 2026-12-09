@@ -9,6 +9,10 @@ export interface Member {
   /** Body weight in kilograms. Null when the member has not entered one. */
   weightKg: number | null;
   sex: Sex;
+  /** Optional, for a body-water estimate that accounts for build. Null when not entered. */
+  heightCm: number | null;
+  /** Optional, used with height. Null when not entered. */
+  ageYears: number | null;
   /** When false, other members see this member's counts but not their BAC estimate. */
   shareBac: boolean;
   joinedAt: number;
@@ -80,6 +84,8 @@ export interface ProfilePatch {
   color?: string;
   weightKg?: number | null;
   sex?: Sex;
+  heightCm?: number | null;
+  ageYears?: number | null;
   shareBac?: boolean;
 }
 

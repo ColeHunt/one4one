@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { bacSampleTimes, estimateBac } from '@shared/drinks.js';
+import { bacAtTimes, bacProfileOf, bacSampleTimes } from '@shared/drinks.js';
 import type { Drink, Member } from '@shared/types.js';
 import { formatBac, formatClock, formatStandardDrinks } from '../lib/format.js';
 
@@ -20,7 +20,7 @@ const BAC_WINDOW_HOURS = 3;
 
 const MARGIN = { top: 12, right: 14, bottom: 26, left: 34 };
 const HEIGHT = 210;
-const SURFACE = '#1b1b26';
+const SURFACE = '#1c1512';
 
 interface Point {
   t: number;
@@ -419,11 +419,11 @@ function buildBacSeries(
     const theirs = drinks.filter((drink) => drink.memberId === member.id);
     if (theirs.length === 0) return { member, points: [], value: 0, lastDrinkAt: 0 };
 
-    const profile = { weightKg: member.weightKg, sex: member.sex };
-    const points = bacSampleTimes(theirs, domain.start, domain.end).map((t) => ({
-      t,
-      value: estimateBac(theirs, profile, t) ?? 0,
-    }));
+    // One simulation per member, sampled at every time, rather than
+    // re-running the whole night for each point.
+    const times = bacSampleTimes(theirs, domain.start, domain.end);
+    const values = bacAtTimes(theirs, bacProfileOf(member), times);
+    const points = times.map((t, i) => ({ t, value: values[i]! }));
 
     return {
       member,

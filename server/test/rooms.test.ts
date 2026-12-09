@@ -179,6 +179,35 @@ describe('profiles', () => {
     expect(asAlice.sex).toBe('female');
   });
 
+  it('stores height and age, and drops values outside the model', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    updateProfile(code, ALICE, { heightCm: 170, ageYears: 29 });
+    let me = getRoomState(code, ALICE).members[0]!;
+    expect(me.heightCm).toBe(170);
+    expect(me.ageYears).toBe(29);
+
+    updateProfile(code, ALICE, { heightCm: 40, ageYears: 12 });
+    me = getRoomState(code, ALICE).members[0]!;
+    expect(me.heightCm).toBeNull();
+    expect(me.ageYears).toBeNull();
+  });
+
+  it('redacts height and age along with weight when BAC is private', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    updateProfile(code, ALICE, { weightKg: 70, heightCm: 170, ageYears: 29, shareBac: false });
+
+    const asBob = getRoomState(code, BOB).members.find((m) => m.id === ALICE)!;
+    expect(asBob.heightCm).toBeNull();
+    expect(asBob.ageYears).toBeNull();
+    const asSpectator = getWatchState(code).members.find((m) => m.id === ALICE)!;
+    expect(asSpectator.heightCm).toBeNull();
+    expect(asSpectator.ageYears).toBeNull();
+    expect(getRoomState(code, ALICE).members.find((m) => m.id === ALICE)!.heightCm).toBe(170);
+  });
+
   it('keeps counts visible even when BAC is private', () => {
     const code = createRoom();
     joinRoom(code, ALICE, 'Alice');

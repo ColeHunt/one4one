@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ABSORPTION_RATE_PER_HOUR,
   DRINK_TYPES,
   ELIMINATION_RATE_PER_HOUR,
+  bacOutlook,
+  distributionRatio,
   bacBand,
   bacSampleTimes,
   estimateBac,
@@ -68,6 +71,7 @@ describe('preset stability', () => {
       'beer',
       'light_beer',
       'ipa',
+      'tall_can',
       'wine',
       'shot',
       'well',
@@ -125,64 +129,128 @@ describe('resolveStandardDrinks', () => {
 });
 
 describe('estimateBac', () => {
+  const male80 = { weightKg: 80, sex: 'male' as const };
+  // One standard drink fully absorbed by an 80 kg male: 14 g / (80 kg * 1000 * 0.68) * 100.
+  const FULL = 0.025735;
+  const absorbedBy = (hours: number) => 1 - Math.exp(-ABSORPTION_RATE_PER_HOUR * hours);
+
   it('returns null without a body weight rather than guessing', () => {
     expect(estimateBac([drink()], { weightKg: null, sex: 'male' }, NOW)).toBeNull();
     expect(estimateBac([drink()], { weightKg: 0, sex: 'male' }, NOW)).toBeNull();
   });
 
-  it('matches a hand-computed Widmark value for one drink at t=0', () => {
-    // 14 g / (80 kg * 1000 * 0.68) * 100 = 0.02574%
-    const bac = estimateBac([drink()], { weightKg: 80, sex: 'male' }, NOW);
-    expect(bac).toBeCloseTo(0.0257, 4);
+  it('starts at zero: a drink takes time to absorb', () => {
+    expect(estimateBac([drink()], male80, NOW)).toBe(0);
+  });
+
+  it('matches absorbed alcohol minus one hour of elimination', () => {
+    const bac = estimateBac([drink({ consumedAt: NOW - HOUR })], male80, NOW)!;
+    expect(bac).toBeCloseTo(FULL * absorbedBy(1) - ELIMINATION_RATE_PER_HOUR, 4);
+  });
+
+  it('eliminates at one rate for the whole body, not once per drink', () => {
+    const one = estimateBac([drink({ consumedAt: NOW - HOUR })], male80, NOW)!;
+    const three = estimateBac(
+      [1, 2, 3].map(() => drink({ consumedAt: NOW - HOUR })),
+      male80,
+      NOW,
+    )!;
+    // Three drinks absorb three times as much, but only one hour of elimination comes off.
+    expect(three).toBeCloseTo(3 * FULL * absorbedBy(1) - ELIMINATION_RATE_PER_HOUR, 4);
+    expect(three - 3 * one).toBeCloseTo(2 * ELIMINATION_RATE_PER_HOUR, 4);
+  });
+
+  it('rises while absorbing, peaks, then falls', () => {
+    const drinks = [drink()];
+    const at = (minutes: number) => estimateBac(drinks, male80, NOW + minutes * 60_000)!;
+    expect(at(10)).toBeLessThan(at(30));
+    expect(at(120)).toBeLessThan(at(30));
   });
 
   it('gives a higher estimate at the same dose for a lower r', () => {
-    const male = estimateBac([drink()], { weightKg: 70, sex: 'male' }, NOW)!;
-    const female = estimateBac([drink()], { weightKg: 70, sex: 'female' }, NOW)!;
+    const later = NOW + HOUR;
+    const male = estimateBac([drink()], { weightKg: 70, sex: 'male' }, later)!;
+    const female = estimateBac([drink()], { weightKg: 70, sex: 'female' }, later)!;
     expect(female).toBeGreaterThan(male);
     expect(widmarkR('unspecified')).toBeGreaterThan(widmarkR('female'));
   });
 
-  it('eliminates alcohol over time', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    const one = drink({ consumedAt: NOW - HOUR });
-    const bac = estimateBac([one], profile, NOW)!;
-    expect(bac).toBeCloseTo(0.0257 - ELIMINATION_RATE_PER_HOUR, 4);
+  it('clears a single drink completely after a few hours instead of going negative', () => {
+    expect(estimateBac([drink({ consumedAt: NOW - 24 * HOUR })], male80, NOW)).toBe(0);
   });
 
-  it('clamps a fully eliminated drink at zero instead of going negative', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    const old = drink({ consumedAt: NOW - 24 * HOUR });
-    expect(estimateBac([old], profile, NOW)).toBe(0);
-  });
-
-  it('does not let an old drink cancel out a fresh one', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    const fresh = estimateBac([drink()], profile, NOW)!;
-    const withOld = estimateBac([drink({ consumedAt: NOW - 24 * HOUR }), drink()], profile, NOW)!;
+  it('does not let an old, cleared drink cancel out a fresh one', () => {
+    const later = NOW + HOUR;
+    const fresh = estimateBac([drink()], male80, later)!;
+    const withOld = estimateBac([drink({ consumedAt: NOW - 24 * HOUR }), drink()], male80, later)!;
     expect(withOld).toBeCloseTo(fresh, 6);
   });
 
-  it('sums concurrent drinks', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    const one = estimateBac([drink()], profile, NOW)!;
-    const three = estimateBac([drink(), drink(), drink()], profile, NOW)!;
-    expect(three).toBeCloseTo(3 * one, 6);
-  });
-
   it('ignores drinks dated in the future', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    expect(estimateBac([drink({ consumedAt: NOW + HOUR })], profile, NOW)).toBe(0);
+    expect(estimateBac([drink({ consumedAt: NOW + HOUR })], male80, NOW)).toBe(0);
   });
 
-  it('scales inversely with body weight', () => {
-    const light = estimateBac([drink()], { weightKg: 50, sex: 'male' }, NOW)!;
-    const heavy = estimateBac([drink()], { weightKg: 100, sex: 'male' }, NOW)!;
-    expect(light).toBeCloseTo(2 * heavy, 6);
+  it('is lower for a heavier body', () => {
+    const later = NOW + HOUR;
+    const light = estimateBac([drink()], { weightKg: 50, sex: 'male' }, later)!;
+    const heavy = estimateBac([drink()], { weightKg: 100, sex: 'male' }, later)!;
+    expect(light).toBeGreaterThan(heavy);
   });
 
   it('returns 0 for an empty log', () => {
-    expect(estimateBac([], { weightKg: 80, sex: 'male' }, NOW)).toBe(0);
+    expect(estimateBac([], male80, NOW)).toBe(0);
+  });
+});
+
+describe('distributionRatio', () => {
+  it('falls back to the Widmark constant without height', () => {
+    expect(distributionRatio({ weightKg: 80, sex: 'male' })).toBe(widmarkR('male'));
+  });
+
+  it('needs age for a male Watson estimate, but not for a female one', () => {
+    expect(distributionRatio({ weightKg: 80, sex: 'male', heightCm: 180 })).toBe(widmarkR('male'));
+    expect(distributionRatio({ weightKg: 65, sex: 'female', heightCm: 165 })).not.toBe(widmarkR('female'));
+  });
+
+  it('uses Watson body water when height and age are known', () => {
+    // 2.447 - 0.09516*30 + 0.1074*180 + 0.3362*80 = 45.82 L; r = 45.82 / (0.8 * 80)
+    const r = distributionRatio({ weightKg: 80, sex: 'male', heightCm: 180, ageYears: 30 });
+    expect(r).toBeCloseTo(0.716, 3);
+  });
+
+  it('gives a shorter person at the same weight a lower ratio, so a higher estimate', () => {
+    const tall = distributionRatio({ weightKg: 80, sex: 'male', heightCm: 190, ageYears: 30 });
+    const short = distributionRatio({ weightKg: 80, sex: 'male', heightCm: 165, ageYears: 30 });
+    expect(short).toBeLessThan(tall);
+  });
+
+  it('ignores an out-of-range height', () => {
+    expect(distributionRatio({ weightKg: 80, sex: 'male', heightCm: 20, ageYears: 30 })).toBe(widmarkR('male'));
+  });
+});
+
+describe('bacOutlook', () => {
+  const male80 = { weightKg: 80, sex: 'male' as const };
+
+  it('is null without a weight', () => {
+    expect(bacOutlook([drink()], { weightKg: null, sex: 'male' }, NOW)).toBeNull();
+  });
+
+  it('reports a still-rising estimate and where it peaks right after a drink', () => {
+    const outlook = bacOutlook([drink({ consumedAt: NOW - 5 * 60_000 })], male80, NOW)!;
+    expect(outlook.rising).toBe(true);
+    expect(outlook.peak).toBeGreaterThan(outlook.bac);
+    expect(outlook.peakAt).toBeGreaterThan(NOW);
+    expect(outlook.zeroAt).toBeGreaterThan(outlook.peakAt);
+  });
+
+  it('is not rising once the drink is absorbed', () => {
+    const outlook = bacOutlook([drink({ consumedAt: NOW - 90 * 60_000 })], male80, NOW)!;
+    expect(outlook.rising).toBe(false);
+  });
+
+  it('reaches zero now for an empty log', () => {
+    expect(bacOutlook([], male80, NOW)!.zeroAt).toBe(NOW);
   });
 });
 
@@ -218,43 +286,32 @@ describe('bacSampleTimes', () => {
 });
 
 describe('peakBac', () => {
+  const male80 = { weightKg: 80, sex: 'male' as const };
+
   it('returns null with no weight, same as estimateBac', () => {
     expect(peakBac([drink()], { weightKg: null, sex: 'male' }, NOW - HOUR, NOW + HOUR)).toBeNull();
   });
 
   it('is 0 for a weighted member with no drinks in range', () => {
-    expect(peakBac([], { weightKg: 80, sex: 'male' }, NOW - HOUR, NOW + HOUR)).toBe(0);
+    expect(peakBac([], male80, NOW - HOUR, NOW + HOUR)).toBe(0);
   });
 
-  it("matches estimateBac's value at the drink's own instant", () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    const drinks = [drink({ consumedAt: NOW })];
-    const expected = estimateBac(drinks, profile, NOW)!;
-    expect(peakBac(drinks, profile, NOW - HOUR, NOW + HOUR)).toBeCloseTo(expected, 6);
-  });
-
-  it('finds a peak that has since decayed below the value at the end of the window', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
-    // One drink an hour before the window ends: peak is at consumption, and by
-    // the end of the window it has decayed — the peak must still be reported,
-    // not the smaller end-of-window value.
-    const drinks = [drink({ consumedAt: NOW })];
-    const peak = peakBac(drinks, profile, NOW - HOUR, NOW + HOUR)!;
-    const atEnd = estimateBac(drinks, profile, NOW + HOUR)!;
-    expect(peak).toBeGreaterThan(atEnd);
-    expect(peak).toBeCloseTo(estimateBac(drinks, profile, NOW)!, 6);
+  it('finds a peak after the drink that has since decayed', () => {
+    const drinks = [drink()];
+    const peak = peakBac(drinks, male80, NOW - HOUR, NOW + 3 * HOUR)!;
+    expect(peak).toBeGreaterThan(estimateBac(drinks, male80, NOW + 3 * HOUR)!);
+    expect(peak).toBeGreaterThan(estimateBac(drinks, male80, NOW + 15 * 60_000)!);
+    expect(peak).toBeGreaterThanOrEqual(estimateBac(drinks, male80, NOW + 35 * 60_000)! - 1e-9);
   });
 
   it('finds the higher of two separate peaks', () => {
-    const profile = { weightKg: 80, sex: 'male' as const };
     const drinks = [
       drink({ consumedAt: NOW, standardDrinks: 1 }),
-      drink({ consumedAt: NOW + HOUR, standardDrinks: 3 }),
+      drink({ consumedAt: NOW + 3 * HOUR, standardDrinks: 3 }),
     ];
-    const peak = peakBac(drinks, profile, NOW - HOUR, NOW + 2 * HOUR)!;
-    const secondPeak = estimateBac(drinks, profile, NOW + HOUR)!;
-    expect(peak).toBeCloseTo(secondPeak, 6);
-    expect(peak).toBeGreaterThan(estimateBac(drinks, profile, NOW)!);
+    const first = peakBac(drinks, male80, NOW, NOW + 2 * HOUR)!;
+    const whole = peakBac(drinks, male80, NOW, NOW + 6 * HOUR)!;
+    expect(whole).toBeGreaterThan(first);
   });
 });
 

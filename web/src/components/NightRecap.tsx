@@ -1,4 +1,4 @@
-import { peakBac, totalStandardDrinks } from '@shared/drinks.js';
+import { bacProfileOf, peakBac, totalStandardDrinks } from '@shared/drinks.js';
 import { recordFor } from '@shared/games.js';
 import type { Drink, Match, Member } from '@shared/types.js';
 import { formatBac, formatClock, formatDuration, formatStandardDrinks } from '../lib/format.js';
@@ -25,7 +25,7 @@ export function NightRecap({ members, drinks, matches, meId, now, onClose }: Nig
       const theirs = drinks.filter((drink) => drink.memberId === member.id);
       const peak =
         member.weightKg != null
-          ? peakBac(theirs, { weightKg: member.weightKg, sex: member.sex }, firstDrinkAt ?? now, now)
+          ? peakBac(theirs, bacProfileOf(member), firstDrinkAt ?? now, now)
           : null;
       return {
         member,
