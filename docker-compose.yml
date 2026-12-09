@@ -1,18 +1,16 @@
 services:
   one4one:
     build: .
+    image: one4one:latest
     container_name: one4one
     restart: unless-stopped
     environment:
       ROOM_TTL_HOURS: "48"
+    # Loopback only: nginx on the host proxies drinks.colehunt.com here.
+    # (fll has 8001, jungle has 8002.) Publishing on 0.0.0.0 would let anyone
+    # skip TLS by hitting <droplet-ip>:8003 directly.
+    ports:
+      - "127.0.0.1:8003:8080"
+    # The SQLite database lives on the host in /opt/one4one/data (owned by uid 1000).
     volumes:
-      - one4one-data:/data
-
-# Shared edge network, created and owned by the /opt/proxy stack.
-networks:
-  default:
-    name: web
-    external: true
-
-volumes:
-  one4one-data:
+      - ./data:/data

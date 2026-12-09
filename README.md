@@ -59,7 +59,7 @@ npm start        # production mode: one process, one port
 
 ## Deploying
 
-See [`docs/DEPLOY.md`](docs/DEPLOY.md) — systemd or Docker Compose on a Droplet,
+Live at https://drinks.colehunt.com. See [`docs/DEPLOY.md`](docs/DEPLOY.md): Docker on the shared droplet behind host nginx,
 with the nginx config the WebSocket needs.
 
 ## Privacy
