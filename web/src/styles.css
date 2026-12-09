@@ -109,7 +109,14 @@ p {
 .app {
   max-width: 32rem;
   margin: 0 auto;
-  padding: calc(0.75rem + var(--safe-top)) 1.1rem calc(2rem + var(--safe-bottom));
+  /* Extra room at the top keeps the first row clear of iOS Safari's fade under the status bar. */
+  padding: calc(1.25rem + var(--safe-top)) 1.1rem calc(2rem + var(--safe-bottom));
+}
+
+/* The wall and the tilted coaster's shadow are wider than the screen; never
+   let them scroll the page sideways. */
+#root {
+  overflow-x: clip;
 }
 
 .dim {
@@ -234,6 +241,25 @@ p {
   margin-left: -0.75rem;
 }
 
+/* The table page's header and the buttons around your coaster: full-strength
+   text, so they read at a glance on a phone in a dark bar. */
+.topbar .btn-quiet,
+.table-actions .btn-quiet,
+.coaster-section .btn-quiet {
+  color: var(--foam);
+  font-weight: 500;
+}
+
+.table-chip {
+  background: var(--counter);
+}
+
+.table-chip .dim,
+.table-name-btn .dim,
+.table-bar .dim {
+  color: #cfc1ab;
+}
+
 .brand {
   justify-self: center;
   font-family: var(--display);
@@ -262,8 +288,8 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.8rem;
-  color: var(--dregs);
+  font-size: 0.85rem;
+  color: var(--foam);
 }
 
 .status-dot {
@@ -284,11 +310,12 @@ p {
 .joining {
   text-align: center;
   padding: 4rem 0;
+  color: var(--foam);
 }
 
 /* ---- the coaster ---- */
 .coaster-section {
-  padding: 1rem 0 1.4rem;
+  padding: 2rem 0 1.4rem;
 }
 
 .coaster {
@@ -777,7 +804,7 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  padding-top: 2.75rem;
+  padding-top: calc(1.75rem + var(--safe-top));
 }
 
 .home-hero {
@@ -791,22 +818,35 @@ p {
 .pub-wall {
   position: absolute;
   inset: 0 0 auto;
-  height: min(46rem, 100vh);
+  height: calc(var(--safe-top) + 19rem);
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(to bottom, rgb(28 21 18 / 0.32), rgb(28 21 18 / 0.3) 10rem, rgb(28 21 18 / 0.8) 15rem, var(--stout) 18.5rem),
-    url("./assets/wall.webp") center top / cover no-repeat,
+    linear-gradient(to bottom, rgb(28 21 18 / 0.32), rgb(28 21 18 / 0.3) calc(var(--safe-top) + 10rem), rgb(28 21 18 / 0.8) calc(var(--safe-top) + 15rem), var(--stout) calc(var(--safe-top) + 18.5rem)),
+    url("./assets/wall.webp") center top / max(52rem, 100%) auto no-repeat,
     var(--stout);
 }
 
-/* On the table page the wall stays dark behind the controls at the top and
-   shows around the coaster. */
-.pub-wall-room {
-  height: 36rem;
+/* On the table page the wall hangs behind your coaster and moves with it, so
+   whatever sits above (the header, a closed-table note, a callout) or below
+   (the readout) is always on plain dark. */
+.coaster-section {
+  position: relative;
+}
+
+.coaster-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 23rem;
+  transform: translateX(-50%);
+  z-index: -1;
+  pointer-events: none;
   background:
-    linear-gradient(to bottom, var(--stout), rgb(28 21 18 / 0.95) 8.5rem, rgb(28 21 18 / 0.25) 13rem, rgb(28 21 18 / 0.25) 23rem, rgb(28 21 18 / 0.85) 27.5rem, var(--stout) 30rem),
-    url("./assets/wall.webp") center top / cover no-repeat,
+    linear-gradient(to bottom, var(--stout), rgb(28 21 18 / 0.25) 3rem, rgb(28 21 18 / 0.25) 17rem, var(--stout) 22.5rem),
+    url("./assets/wall.webp") center top / max(52rem, 100%) auto no-repeat,
     var(--stout);
 }
 
