@@ -155,6 +155,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
 
   return (
     <div className="app">
+      <div className="pub-wall pub-wall-room" aria-hidden="true" />
       <header className="topbar">
         <button className="btn btn-quiet btn-small" onClick={onLeave}>
           Leave

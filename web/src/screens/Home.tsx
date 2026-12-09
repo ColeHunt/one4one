@@ -61,6 +61,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
 
   return (
     <div className="app home">
+      <div className="pub-wall" aria-hidden="true" />
       <header className="home-hero">
         <CoasterLogo />
         <h1 className="wordmark">one4one</h1>

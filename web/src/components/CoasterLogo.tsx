@@ -12,11 +12,11 @@ export const RIM_TICKS = Array.from({ length: 72 }, (_, i) => {
 function Pint() {
   return (
     <g>
-      <path d="M -10 0 L -13.5 -40 L 13.5 -40 L 10 0 Z" fill="var(--pulp)" fillOpacity="0.85" />
+      <path d="M -10 0 L -13.5 -40 L 13.5 -40 L 10 0 Z" fill="#fff" />
       <path d="M -10.6 -7 L -12.6 -31 L 12.6 -31 L 10.6 -7 Z" fill="currentColor" fillOpacity="0.16" />
       <path
         d="M -13.5 -40 q -2 -6 3 -7.5 q 3 -5 8 -2.5 q 4 -5 9 -1 q 6 -2 7 4.5 q 2 3 -0.5 6.5"
-        fill="var(--pulp)"
+        fill="#fff"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"
