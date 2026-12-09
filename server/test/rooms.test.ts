@@ -215,6 +215,17 @@ describe('profiles', () => {
     expect(me.ageYears).toBeNull();
   });
 
+  it('keeps height per table for a device that is in two tables', () => {
+    const first = createRoom();
+    const second = createRoom();
+    joinRoom(first, ALICE, 'Alice');
+    joinRoom(second, ALICE, 'Alice');
+    updateProfile(first, ALICE, { heightCm: 170 });
+    updateProfile(second, ALICE, { heightCm: 180 });
+    expect(getRoomState(first, ALICE).members[0]!.heightCm).toBe(170);
+    expect(getRoomState(second, ALICE).members[0]!.heightCm).toBe(180);
+  });
+
   it('redacts height and age along with weight when BAC is private', () => {
     const code = createRoom();
     joinRoom(code, ALICE, 'Alice');

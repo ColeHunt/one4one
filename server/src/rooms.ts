@@ -198,7 +198,7 @@ export function joinRoom(
   if (!roomExists(code)) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const existing = db
-    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.id = ? AND m.room_code = ?')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.id = ? AND m.room_code = ?')
     .get(memberId, code) as MemberRow | undefined;
 
   if (existing) {
@@ -474,7 +474,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.room_code = ? ORDER BY m.joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')
@@ -518,7 +518,7 @@ export function getWatchState(code: string): WatchState {
   if (!room) throw new RoomError('room_not_found', 'That room code does not exist');
 
   const memberRows = db
-    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id WHERE m.room_code = ? ORDER BY m.joined_at ASC')
+    .prepare('SELECT m.*, b.height_cm, b.age_years FROM members m LEFT JOIN member_body b ON b.member_id = m.id AND b.room_code = m.room_code WHERE m.room_code = ? ORDER BY m.joined_at ASC')
     .all(code) as MemberRow[];
   const drinkRows = db
     .prepare('SELECT * FROM drinks WHERE room_code = ? ORDER BY consumed_at ASC')

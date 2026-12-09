@@ -115,11 +115,14 @@ function migrate(instance: Db): void {
 
     -- Optional BAC inputs added after launch (same never-ALTER idiom): height
     -- and age for Watson body water.
+    -- Keyed per room like members: one device's id is reused in every room it joins.
     CREATE TABLE IF NOT EXISTS member_body (
-      member_id  TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+      member_id  TEXT NOT NULL,
       room_code  TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
       height_cm  REAL,
-      age_years  REAL
+      age_years  REAL,
+      PRIMARY KEY (member_id, room_code),
+      FOREIGN KEY (member_id, room_code) REFERENCES members(id, room_code) ON DELETE CASCADE
     );
   `);
 }
