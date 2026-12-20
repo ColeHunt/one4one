@@ -1472,3 +1472,122 @@ p {
   border-color: var(--alarm);
   color: var(--stout);
 }
+
+/* ---- the table page as an app: a bar of tabs along the bottom ---- */
+.app-tabs {
+  /* Clear of the bar, so the last row on a tab is never under it. */
+  padding-bottom: calc(5.5rem + var(--safe-bottom));
+}
+
+.topbar-tabs {
+  grid-template-columns: 1fr auto;
+}
+
+.topbar-tabs .table-chip {
+  justify-self: start;
+}
+
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 15;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 0.35rem 0.5rem calc(0.35rem + var(--safe-bottom));
+  background: var(--counter);
+  border-top: 1px solid var(--rail);
+}
+
+.tabbar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 52px;
+  border-radius: 10px;
+  color: var(--dregs);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.tabbar-item svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tabbar-item[aria-current='page'] {
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.tabbar-item[aria-current='page'] svg {
+  stroke-width: 2.1;
+}
+
+/* The "Logged Beer · Undo" note floats above the bar, not under it. */
+.app-tabs .logged {
+  bottom: calc(5rem + var(--safe-bottom));
+}
+
+.closed-note {
+  margin: 0 0 0.5rem;
+  color: var(--dregs);
+}
+
+/* ---- More: the table's settings as a list of full-width rows ---- */
+.more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.more-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: 60px;
+  text-align: left;
+}
+
+.more-row .dim {
+  font-weight: 400;
+}
+
+.more-row-confirm {
+  border-color: var(--alarm);
+  color: var(--alarm);
+}
+
+/* The first section on a tab needs no rule above it. */
+.app-tabs > .section:first-of-type,
+.app-tabs > .card:first-of-type {
+  border-top: 0;
+}
+
+/* Logging a drink is the main action: a brass disc in the middle of the bar. */
+.tabbar-main svg {
+  box-sizing: content-box;
+  padding: 0.45rem;
+  margin-top: -1.1rem;
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--brass-ink);
+  stroke-width: 2.4;
+  box-shadow: 0 0 0 4px var(--counter);
+}
+
+.tabbar-main[aria-current='page'] svg {
+  box-shadow: 0 0 0 4px var(--counter), 0 0 0 6px var(--brass);
+}
+
+.app-tabs .coaster-section + .btn-big {
+  margin-top: 0.5rem;
+}

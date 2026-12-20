@@ -24,6 +24,54 @@ interface RoomProps {
   onLeave: () => void;
 }
 
+type Tab = 'me' | 'table' | 'log' | 'games' | 'more';
+
+/** The bottom bar. Each tab is one short page, so nothing is a long scroll away. */
+const TABS: { key: Tab; label: string; icon: JSX.Element }[] = [
+  {
+    key: 'me',
+    label: 'My tab',
+    // A glass.
+    icon: <path d="M6 3h12l-1.4 16.2a2 2 0 0 1-2 1.8H9.4a2 2 0 0 1-2-1.8L6 3zM6.6 9h10.8" />,
+  },
+  {
+    key: 'table',
+    label: 'Table',
+    // People.
+    icon: (
+      <>
+        <circle cx="9" cy="8" r="3.2" />
+        <path d="M3 20c0-3.3 2.7-5.6 6-5.6s6 2.3 6 5.6M16 5.2a3.2 3.2 0 0 1 0 5.9M17.5 14.7c2.1.7 3.5 2.6 3.5 5.3" />
+      </>
+    ),
+  },
+  {
+    key: 'log',
+    label: 'Log drink',
+    // A plus: the one thing everyone comes here to do, so it sits in the middle.
+    icon: <path d="M12 5v14M5 12h14" />,
+  },
+  {
+    key: 'games',
+    label: 'Games',
+    // A trophy.
+    icon: (
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H4.5c0 2.6 1.4 4 3.7 4.2M16 6h3.5c0 2.6-1.4 4-3.7 4.2M12 13v4M8.5 20h7M10 17h4" />
+    ),
+  },
+  {
+    key: 'more',
+    label: 'More',
+    icon: (
+      <>
+        <circle cx="5" cy="12" r="1.4" />
+        <circle cx="12" cy="12" r="1.4" />
+        <circle cx="19" cy="12" r="1.4" />
+      </>
+    ),
+  },
+];
+
 const STATUS_LABEL = {
   connecting: 'Connecting…',
   online: 'Live',
@@ -58,8 +106,13 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   const [showRecap, setShowRecap] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedWatch, setCopiedWatch] = useState(false);
+  const [tab, setTab] = useState<Tab>('me');
+  // A new tab starts at its top, like a new page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
   const [editingRoomName, setEditingRoomName] = useState(false);
-  // Leave sits where a thumb lands for "back", so it takes a second tap.
+  // Leaving takes a second tap, so a stray thumb doesn't walk you out.
   const [confirmLeave, setConfirmLeave] = useState(false);
   useEffect(() => {
     if (!confirmLeave) return;
@@ -169,15 +222,8 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <button
-          className={`btn btn-quiet btn-small${confirmLeave ? ' btn-leave-confirm' : ''}`}
-          onClick={() => (confirmLeave ? onLeave() : setConfirmLeave(true))}
-          aria-live="polite"
-        >
-          {confirmLeave ? 'Tap to leave' : 'Leave'}
-        </button>
+    <div className="app app-tabs">
+      <header className="topbar topbar-tabs">
         <button className="table-chip" onClick={share} aria-label={`Share table ${roomCode}`}>
           <span className="dim">Table</span> <span className="code">{roomCode}</span>
           <span className="table-chip-action">{copied ? 'Link copied' : 'Share'}</span>
@@ -188,7 +234,13 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         </span>
       </header>
 
-      {room && (
+      {room && closed && tab !== 'more' && (
+        <p className="closed-note small">
+          <span className="closed-tag">Closed</span> Drinks and games are frozen. Reopen the table under More.
+        </p>
+      )}
+
+      {room && tab === 'more' && (
         <div className="table-bar">
           {editingRoomName ? (
             <form
@@ -226,15 +278,25 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
               {closed && <span className="closed-tag" style={{ marginLeft: '0.5rem' }}>Closed</span>}
             </button>
           )}
-          <div className="table-actions">
-            <button className="btn btn-quiet btn-small" onClick={shareWatchLink}>
-              {copiedWatch ? 'Spectator link copied' : 'Spectator link'}
+          <div className="more-list">
+            <button className="btn more-row" onClick={() => setShowProfile(true)}>
+              <span>Your details</span>
+              <span className="dim small">Name, weight, what the table sees</span>
             </button>
-            <button className="btn btn-quiet btn-small" onClick={() => setShowRecap(true)}>
-              Recap
+            <button className="btn more-row" onClick={share}>
+              <span>{copied ? 'Link copied' : 'Invite people'}</span>
+              <span className="dim small">Share the table link</span>
+            </button>
+            <button className="btn more-row" onClick={shareWatchLink}>
+              <span>{copiedWatch ? 'Spectator link copied' : 'Spectator link'}</span>
+              <span className="dim small">Lets someone watch without joining</span>
+            </button>
+            <button className="btn more-row" onClick={() => setShowRecap(true)}>
+              <span>Recap</span>
+              <span className="dim small">The night so far</span>
             </button>
             <button
-              className="btn btn-quiet btn-small"
+              className="btn more-row"
               onClick={() => {
                 if (closed) {
                   reopenRoom();
@@ -244,7 +306,18 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
                 }
               }}
             >
-              {closed ? 'Reopen table' : 'Close table'}
+              <span>{closed ? 'Reopen table' : 'Close table'}</span>
+              <span className="dim small">
+                {closed ? 'Lets everyone log again' : 'Freezes drinks and games for everyone'}
+              </span>
+            </button>
+            <button
+              className={`btn more-row${confirmLeave ? ' more-row-confirm' : ''}`}
+              onClick={() => (confirmLeave ? onLeave() : setConfirmLeave(true))}
+              aria-live="polite"
+            >
+              <span>{confirmLeave ? 'Tap again to leave' : 'Leave table'}</span>
+              <span className="dim small">Back to the start. Your drinks stay here.</span>
             </button>
           </div>
           {closed && (
@@ -259,6 +332,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         <p className="joining">Pulling up a chair…</p>
       ) : (
         <>
+          {/* Owing a shot is urgent wherever you are, so it shows on every tab. */}
           {myOwed.length > 0 && !closed && (
             <CalloutPrompt
               owed={myOwed}
@@ -267,6 +341,8 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
               onAnswer={resolveCallout}
             />
           )}
+          {tab === 'me' && (
+            <>
           <Coaster
             roomCode={roomCode}
             me={me}
@@ -281,6 +357,17 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             closed={closed}
           />
           {!closed && (
+            <button className="btn btn-brass btn-full btn-big" onClick={() => setTab('log')}>
+              Log a drink
+            </button>
+          )}
+            </>
+          )}
+          {tab === 'log' && (
+            <>
+          {closed ? (
+            <p className="joining">The table is closed. Reopen it under More to log drinks.</p>
+          ) : (
             <AddDrink
               onAdd={addDrink}
               onUndo={(clientId) => {
@@ -290,6 +377,10 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
               }}
             />
           )}
+            </>
+          )}
+          {tab === 'table' && (
+            <>
           <Leaderboard
             members={room.members}
             drinks={drinks}
@@ -297,22 +388,6 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             now={now}
             since={since}
             onSelectMember={setSelectedMemberId}
-          />
-          <BannedWord
-            members={room.members}
-            callouts={callouts}
-            meId={memberId}
-            onCallOut={callOut}
-            onCancel={cancelCallout}
-            readOnly={closed}
-          />
-          <GamesScoreboard
-            members={room.members}
-            matches={matches}
-            meId={memberId}
-            onSelectMember={setSelectedGamesMemberId}
-            onReportGame={() => setShowReportMatch(true)}
-            readOnly={closed}
           />
           <Timeline members={room.members} drinks={drinks} meId={memberId} now={now} since={since} />
           <DrinkLog
@@ -322,13 +397,53 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             onUndo={undoDrink}
             closed={closed}
           />
+            </>
+          )}
+          {tab === 'games' && (
+            <>
+          <GamesScoreboard
+            members={room.members}
+            matches={matches}
+            meId={memberId}
+            onSelectMember={setSelectedGamesMemberId}
+            onReportGame={() => setShowReportMatch(true)}
+            readOnly={closed}
+          />
+          <BannedWord
+            members={room.members}
+            callouts={callouts}
+            meId={memberId}
+            onCallOut={callOut}
+            onCancel={cancelCallout}
+            readOnly={closed}
+          />
+            </>
+          )}
         </>
       )}
 
-      <p className="fine footer-note">
-        one4one is a counter, not a breathalyser or a medical device. If someone is in trouble,
-        confused, vomiting or hard to wake, call emergency services.
-      </p>
+      {tab === 'more' && (
+        <p className="fine footer-note">
+          one4one is a counter, not a breathalyser or a medical device. If someone is in trouble,
+          confused, vomiting or hard to wake, call emergency services.
+        </p>
+      )}
+
+      <nav className="tabbar" aria-label="Sections">
+        {TABS.map((item) => (
+          <button
+            key={item.key}
+            className={`tabbar-item${item.key === 'log' ? ' tabbar-main' : ''}`}
+            aria-current={tab === item.key ? 'page' : undefined}
+            onClick={() => setTab(item.key)}
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              {item.icon}
+            </svg>
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
 
       {showProfile && me && (
         <ProfileSheet
