@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { MEMBER_COLORS } from '@shared/colors.js';
 import type { Member, ProfilePatch, Sex } from '@shared/types.js';
 
 interface ProfileSheetProps {
   me: Member;
+  /** Everyone at the table, to show which colours are already taken. */
+  members: Member[];
   onSave: (patch: ProfilePatch) => void;
   onClose: () => void;
 }
@@ -10,8 +13,12 @@ interface ProfileSheetProps {
 const KG_PER_LB = 0.453592;
 const CM_PER_IN = 2.54;
 
-export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ me, members, onSave, onClose }: ProfileSheetProps) {
   const [name, setName] = useState(me.name);
+  const [color, setColor] = useState(me.color.toLowerCase());
+  const holderOf = new Map(
+    members.filter((member) => member.id !== me.id).map((member) => [member.color.toLowerCase(), member.name]),
+  );
   const [unit, setUnit] = useState<'kg' | 'lb'>('lb');
   const [weight, setWeight] = useState(
     me.weightKg == null ? '' : String(Math.round(me.weightKg / KG_PER_LB)),
@@ -63,7 +70,10 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
           ? entered
           : entered * KG_PER_LB
         : null;
-    onSave({ name: name.trim() || 'Someone', weightKg, sex, heightCm: heightCm(), ageYears, shareBac });
+    onSave({
+      name: name.trim() || 'Someone',
+      ...(color !== me.color.toLowerCase() && { color }),
+      weightKg, sex, heightCm: heightCm(), ageYears, shareBac });
     onClose();
   }
 
@@ -87,6 +97,30 @@ export function ProfileSheet({ me, onSave, onClose }: ProfileSheetProps) {
           <span>Name</span>
           <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
         </label>
+
+        <div className="field">
+          <span>Your colour</span>
+          <div className="color-grid" role="radiogroup" aria-label="Your colour">
+            {MEMBER_COLORS.map((option) => {
+              const holder = holderOf.get(option);
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === option}
+                  aria-label={holder ? `Taken by ${holder}` : `Colour ${MEMBER_COLORS.indexOf(option) + 1}`}
+                  title={holder ? `${holder} has this one` : undefined}
+                  disabled={holder != null}
+                  className="color-option"
+                  style={{ background: option }}
+                  onClick={() => setColor(option)}
+                />
+              );
+            })}
+          </div>
+          <span className="tiny muted">Faded ones are taken by someone else at the table.</span>
+        </div>
 
         <div className="field">
           <span>Body weight (only used for the BAC estimate)</span>

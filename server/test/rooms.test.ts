@@ -23,6 +23,7 @@ import {
   sanitiseName,
   updateProfile,
 } from '../src/rooms.js';
+import { MEMBER_COLORS } from '../../shared/src/colors.js';
 
 const ALICE = 'a'.repeat(32);
 const BOB = 'b'.repeat(32);
@@ -852,5 +853,39 @@ describe('removing members', () => {
       expect.objectContaining({ code: 'removed' }),
     );
     expect(() => joinRoom(code, BOB, 'Bob')).not.toThrow();
+  });
+});
+
+describe('member colours', () => {
+  const id = (n: number) => n.toString(16).padStart(32, '0');
+
+  it('gives a full table of twenty a colour each', () => {
+    const code = createRoom();
+    for (let n = 1; n <= 20; n += 1) joinRoom(code, id(n), `P${n}`);
+    const colors = getRoomState(code, id(1)).members.map((m) => m.color);
+    expect(new Set(colors).size).toBe(20);
+  });
+
+  it('hands a newcomer a free colour, not the one after the last joiner', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice', 1_000);
+    joinRoom(code, BOB, 'Bob', 2_000);
+    updateProfile(code, ALICE, { color: MEMBER_COLORS[2] });
+    joinRoom(code, CARA, 'Cara', 3_000);
+    const colors = getRoomState(code, ALICE).members.map((m) => m.color);
+    expect(new Set(colors).size).toBe(3);
+    expect(colors[2]).toBe(MEMBER_COLORS[0]);
+  });
+
+  it("lets someone pick a free colour but not someone else's, or one off the list", () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    updateProfile(code, BOB, { color: MEMBER_COLORS[19] });
+    expect(getRoomState(code, BOB).members[1]!.color).toBe(MEMBER_COLORS[19]);
+    expect(() => updateProfile(code, BOB, { color: MEMBER_COLORS[0] })).toThrow(/Alice already has/);
+    expect(() => updateProfile(code, BOB, { color: '#123456' })).toThrow(RoomError);
+    // Re-saving your own colour is fine.
+    expect(() => updateProfile(code, BOB, { color: MEMBER_COLORS[19] })).not.toThrow();
   });
 });

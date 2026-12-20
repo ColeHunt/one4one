@@ -448,6 +448,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
       {showProfile && me && (
         <ProfileSheet
           me={me}
+          members={room?.members ?? []}
           onSave={(patch) => {
             // Remember the new name on this device, so the next table you start
             // or join starts with it too.

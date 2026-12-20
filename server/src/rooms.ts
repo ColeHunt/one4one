@@ -15,18 +15,9 @@ import type {
   Sex,
   WatchState,
 } from '../../shared/src/types.js';
+import { firstFreeColor, isMemberColor } from '../../shared/src/colors.js';
 
 const PLACEHOLDER_NAME = 'Someone';
-/**
- * Categorical slots assigned in join order. The order is the colourblind-safety
- * mechanism, not decoration: these eight steps clear the adjacent-pair CVD and
- * normal-vision gates against the app's dark surface, so they must not be
- * reordered or extended without re-validating.
- */
-export const MEMBER_COLORS = [
-  '#3987e5', '#d95926', '#199e70', '#c98500',
-  '#d55181', '#008300', '#9085e9', '#e66767',
-];
 
 export class RoomError extends Error {
   constructor(
@@ -239,7 +230,12 @@ export function joinRoom(
     throw new RoomError('room_full', 'This room is full');
   }
 
-  const color = MEMBER_COLORS[count % MEMBER_COLORS.length]!;
+  // The first colour nobody here has: counting by join order would hand out a
+  // colour someone already holds once anyone has been removed or recoloured.
+  const takenColors = (
+    db.prepare('SELECT color FROM members WHERE room_code = ?').all(code) as { color: string }[]
+  ).map((row) => row.color);
+  const color = firstFreeColor(takenColors);
   db.prepare(
     `INSERT INTO members (id, room_code, name, color, weight_kg, sex, share_bac, joined_at)
      VALUES (?, ?, ?, ?, NULL, 'unspecified', 1, ?)`,
@@ -475,9 +471,15 @@ export function updateProfile(
     sets.push('name = ?');
     values.push(sanitiseName(patch.name));
   }
-  if (patch.color !== undefined && /^#[0-9a-fA-F]{6}$/.test(String(patch.color))) {
+  if (patch.color !== undefined) {
+    if (!isMemberColor(patch.color)) throw new RoomError('bad_request', "That isn't one of the table's colours");
+    const color = patch.color.toLowerCase();
+    const holder = db
+      .prepare('SELECT name FROM members WHERE room_code = ? AND lower(color) = ? AND id != ?')
+      .get(code, color, memberId) as { name: string } | undefined;
+    if (holder) throw new RoomError('bad_request', `${holder.name} already has that colour`);
     sets.push('color = ?');
-    values.push(String(patch.color));
+    values.push(color);
   }
   if (patch.weightKg !== undefined) {
     const weight = numberOrNull(patch.weightKg);
