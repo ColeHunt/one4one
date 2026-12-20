@@ -1374,3 +1374,52 @@ p {
   text-decoration: underline;
   font-size: 0.85rem;
 }
+
+/* ---- who are you? (a table link opened on a device not yet at the table) ---- */
+.gate {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-top: calc(2rem + var(--safe-top));
+}
+
+.gate-head h1 {
+  margin: 0.2rem 0 0;
+}
+
+.gate h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.3rem;
+}
+
+.gate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.gate-member {
+  justify-content: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  font-size: 1.05rem;
+}
+
+.gate-member .swatch {
+  width: 14px;
+  height: 14px;
+}
+
+.gate-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-top: 1px solid var(--rail);
+  padding-top: 1.4rem;
+}
+
+.gate-back {
+  align-self: flex-start;
+  margin-left: -1.1rem;
+}

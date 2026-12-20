@@ -8,7 +8,7 @@ import { config } from './config.js';
 import { getDb } from './db.js';
 import { attachHub } from './hub.js';
 import { isValidRoomCode, normaliseRoomCode } from './ids.js';
-import { createRoom, purgeStaleRooms, roomExists } from './rooms.js';
+import { createRoom, getRoomState, purgeStaleRooms, roomExists } from './rooms.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,7 +44,16 @@ export function createApp(): express.Express {
       res.status(404).json({ error: 'room_not_found' });
       return;
     }
-    res.json({ code });
+    // Who is already at the table, so someone arriving from a link on a new
+    // phone can pick their own name instead of turning up as a stranger.
+    // Member ids are what a member already receives on joining with this same
+    // code, so this reveals nothing a join would not.
+    const state = getRoomState(code, null);
+    res.json({
+      code,
+      name: state.name,
+      members: state.members.map(({ id, name, color }) => ({ id, name, color })),
+    });
   });
 
   const webDist = findWebDist();

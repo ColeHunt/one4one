@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Home } from './screens/Home.js';
 import { Room } from './screens/Room.js';
+import { JoinGate } from './screens/JoinGate.js';
 import { WatchRoom } from './screens/WatchRoom.js';
-import { getMemberId, getStoredName, storeName } from './lib/identity.js';
+import { getMemberIdFor, getStoredName, storeName } from './lib/identity.js';
 
 /** Room codes live at /r/CODE so a room is a shareable link. */
 function readRoomCode(): string | null {
@@ -24,20 +25,26 @@ export function App() {
   const [roomCode, setRoomCode] = useState<string | null>(readRoomCode);
   const [watchToken, setWatchToken] = useState<string | null>(readWatchToken);
   const [name, setName] = useState<string>(getStoredName);
-  const memberId = getMemberId();
+  /** The table this device has settled who it is at; every other one goes through JoinGate. */
+  const [admitted, setAdmitted] = useState<string | null>(null);
 
   useEffect(() => {
     const onPop = () => {
       setRoomCode(readRoomCode());
+      setAdmitted(null);
       setWatchToken(readWatchToken());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const enterRoom = useCallback((code: string, displayName: string) => {
-    storeName(displayName);
-    setName(displayName);
+  /** `fresh` is a table this device just started, so there is nobody to be yet. */
+  const enterRoom = useCallback((code: string, displayName: string, fresh = false) => {
+    if (displayName) {
+      storeName(displayName);
+      setName(displayName);
+    }
+    setAdmitted(fresh ? code : null);
     setRoomCode(code);
     history.pushState({}, '', `/r/${code}`);
   }, []);
@@ -46,6 +53,7 @@ export function App() {
     // "Your details" may have changed the stored name while in the room.
     setName(getStoredName());
     setRoomCode(null);
+    setAdmitted(null);
     setWatchToken(null);
     history.pushState({}, '', '/');
   }, []);
@@ -54,11 +62,29 @@ export function App() {
 
   if (!roomCode) return <Home onEnter={enterRoom} initialName={name} />;
 
+  if (admitted !== roomCode) {
+    return (
+      <JoinGate
+        key={roomCode}
+        roomCode={roomCode}
+        initialName={name}
+        onReady={(joinName) => {
+          if (joinName) {
+            storeName(joinName);
+            setName(joinName);
+          }
+          setAdmitted(roomCode);
+        }}
+        onLeave={leaveRoom}
+      />
+    );
+  }
+
   return (
     <Room
       key={roomCode}
       roomCode={roomCode}
-      memberId={memberId}
+      memberId={getMemberIdFor(roomCode)}
       name={name || 'Someone'}
       onLeave={leaveRoom}
     />

@@ -4,7 +4,7 @@ import { getRecentRooms } from '../lib/identity.js';
 
 interface HomeProps {
   initialName: string;
-  onEnter: (roomCode: string, name: string) => void;
+  onEnter: (roomCode: string, name: string, fresh?: boolean) => void;
 }
 
 export function Home({ initialName, onEnter }: HomeProps) {
@@ -15,7 +15,9 @@ export function Home({ initialName, onEnter }: HomeProps) {
   const [error, setError] = useState<string | null>(null);
   const recent = getRecentRooms();
 
-  const displayName = name.trim() || 'Someone';
+  // Blank is passed on as blank: the table asks for a name rather than
+  // inventing "Someone".
+  const displayName = name.trim();
 
   async function startRoom() {
     setBusy(true);
@@ -28,7 +30,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
       });
       if (!response.ok) throw new Error('Could not start a room');
       const { code: newCode } = (await response.json()) as { code: string };
-      onEnter(newCode, displayName);
+      onEnter(newCode, displayName, displayName !== '');
     } catch {
       setError("Couldn't start a table. Check your connection and try again.");
     } finally {

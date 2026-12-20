@@ -36,6 +36,31 @@ export function getMemberId(): string {
   return fresh;
 }
 
+const ROOM_MEMBER_KEY = 'one4one.roomMembers';
+
+function readRoomMembers(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(read(ROOM_MEMBER_KEY) ?? '{}') as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Who this device is at one table. Normally the device's own id, but someone
+ * who picked their existing name on a new phone (or a different browser)
+ * becomes that member at that table only, leaving their other tables alone.
+ */
+export function getMemberIdFor(roomCode: string): string {
+  const chosen = readRoomMembers()[roomCode];
+  return chosen && /^[0-9a-f]{32}$/.test(chosen) ? chosen : getMemberId();
+}
+
+export function setMemberIdFor(roomCode: string, memberId: string): void {
+  write(ROOM_MEMBER_KEY, JSON.stringify({ ...readRoomMembers(), [roomCode]: memberId }));
+}
+
 export function getStoredName(): string {
   return read(NAME_KEY) ?? '';
 }
