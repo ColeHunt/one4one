@@ -22,7 +22,8 @@ export interface RoomView {
   matches: Match[];
   error: string | null;
   fatalError: string | null;
-  addDrink: (drink: NewDrink) => void;
+  /** Returns the drink's client id, for undoing it, or null if it was refused. */
+  addDrink: (drink: NewDrink) => string | null;
   undoDrink: (drinkId: string) => void;
   reportMatch: (match: NewMatch) => void;
   retractMatch: (matchId: string) => void;
@@ -124,11 +125,11 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
   }, [roomCode, memberId, name]);
 
   const addDrink = useCallback(
-    (drink: NewDrink) => {
+    (drink: NewDrink): string | null => {
       const standardDrinks = resolveStandardDrinks(drink.kind, drink.volumeMl, drink.abv);
       if (standardDrinks == null) {
         setError('That is not a drink we can measure');
-        return;
+        return null;
       }
       const clientId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
       setPending((current) => [
@@ -145,6 +146,7 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
         },
       ]);
       socketRef.current?.send({ t: 'add_drink', drink: { ...drink, clientId } });
+      return clientId;
     },
     [memberId],
   );

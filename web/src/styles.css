@@ -624,6 +624,39 @@ p {
 .logged.is-shown {
   opacity: 1;
   transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.logged {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  white-space: nowrap;
+}
+
+.logged-undo {
+  min-height: 36px;
+  padding: 0 0.4rem;
+  color: var(--print);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- picking a drink: a tap picks, the button under it logs ---- */
+.drink-pick.is-selected .drink-row {
+  border-color: var(--brass);
+  background: var(--rail);
+}
+
+.drink-confirm {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.drink-confirm .btn-brass {
+  flex: 1;
 }
 
 .custom-pour {

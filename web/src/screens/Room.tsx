@@ -280,7 +280,16 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             }}
             closed={closed}
           />
-          {!closed && <AddDrink onAdd={addDrink} />}
+          {!closed && (
+            <AddDrink
+              onAdd={addDrink}
+              onUndo={(clientId) => {
+                // Still in flight it goes by its client id; once confirmed, by the server's.
+                const drink = drinks.find((d) => d.clientId === clientId);
+                if (drink) undoDrink(drink.id);
+              }}
+            />
+          )}
           <Leaderboard
             members={room.members}
             drinks={drinks}
