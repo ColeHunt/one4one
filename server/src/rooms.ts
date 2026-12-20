@@ -16,6 +16,7 @@ import type {
   WatchState,
 } from '../../shared/src/types.js';
 
+const PLACEHOLDER_NAME = 'Someone';
 /**
  * Categorical slots assigned in join order. The order is the colourblind-safety
  * mechanism, not decoration: these eight steps clear the adjacent-pair CVD and
@@ -47,7 +48,7 @@ const MAX_NAME_LENGTH = 24;
 
 export function sanitiseName(input: unknown): string {
   const name = typeof input === 'string' ? input.replace(/\s+/g, ' ').trim() : '';
-  return name.slice(0, MAX_NAME_LENGTH) || 'Someone';
+  return name.slice(0, MAX_NAME_LENGTH) || PLACEHOLDER_NAME;
 }
 
 const MAX_ROOM_NAME_LENGTH = 40;
@@ -203,8 +204,14 @@ export function joinRoom(
     .get(memberId, code) as MemberRow | undefined;
 
   if (existing) {
+    // A rejoin keeps the name the table already knows. Every reconnect (a
+    // phone waking, a network blip) and every trip back in from the start
+    // screen re-sends a join with whatever name this device has stored, which
+    // may be stale or blank, so letting it win would undo a rename made in
+    // "Your details". The one exception is a member still called the
+    // placeholder: a real name replaces it.
     const cleanName = sanitiseName(name);
-    if (cleanName !== existing.name) {
+    if (existing.name === PLACEHOLDER_NAME && cleanName !== PLACEHOLDER_NAME) {
       // Scoped to this room too — id alone is a device's bearer token, not a
       // unique row, so without room_code this would also rename that device
       // in every other room it has joined.

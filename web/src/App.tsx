@@ -43,6 +43,8 @@ export function App() {
   }, []);
 
   const leaveRoom = useCallback(() => {
+    // "Your details" may have changed the stored name while in the room.
+    setName(getStoredName());
     setRoomCode(null);
     setWatchToken(null);
     history.pushState({}, '', '/');

@@ -67,11 +67,21 @@ describe('joining', () => {
     expect(getRoomState(code, ALICE).members[0]!.weightKg).toBe(70);
   });
 
-  it('renames on rejoin with a new name', () => {
+  it('keeps the table\'s name for a member across rejoins', () => {
     const code = createRoom();
     joinRoom(code, ALICE, 'Alice');
-    joinRoom(code, ALICE, 'Al');
+    updateProfile(code, ALICE, { name: 'Al' });
+    // A reconnect re-sends the stale stored name, or none at all.
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, ALICE, '');
     expect(getRoomState(code, ALICE).members[0]!.name).toBe('Al');
+  });
+
+  it('replaces the placeholder name when a real one arrives on rejoin', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, '');
+    joinRoom(code, ALICE, 'Alice');
+    expect(getRoomState(code, ALICE).members[0]!.name).toBe('Alice');
   });
 
   it('gives members distinct colours', () => {
@@ -102,7 +112,7 @@ describe('joining', () => {
     const first = createRoom();
     const second = createRoom();
     joinRoom(first, ALICE, 'Alice');
-    joinRoom(second, ALICE, 'Alice');
+    joinRoom(second, ALICE, '');
 
     joinRoom(second, ALICE, 'Ali');
 

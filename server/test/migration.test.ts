@@ -149,7 +149,7 @@ describe('upgrading a pre-scoping database', () => {
 
     const alice = 'a'.repeat(32);
     const secondRoom = freshCreateRoom();
-    joinRoom(secondRoom, alice, 'Alice');
+    joinRoom(secondRoom, alice, '');
     joinRoom(secondRoom, alice, 'Ali');
 
     expect(getRoomState(secondRoom, alice).members[0]!.name).toBe('Ali');

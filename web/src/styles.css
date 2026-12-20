@@ -254,6 +254,11 @@ p {
   background: var(--counter);
 }
 
+.topbar .btn-leave-confirm {
+  color: var(--alarm);
+  font-weight: 700;
+}
+
 .table-chip .dim,
 .table-name-btn .dim,
 .table-bar .dim {

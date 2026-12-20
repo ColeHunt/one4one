@@ -13,6 +13,7 @@ import { ProfileSheet } from '../components/ProfileSheet.js';
 import { ReportMatchSheet } from '../components/ReportMatchSheet.js';
 import { Timeline } from '../components/Timeline.js';
 import { formatClock } from '../lib/format.js';
+import { storeName } from '../lib/identity.js';
 import { nightStart } from '../lib/night.js';
 import { useRoom } from '../lib/useRoom.js';
 
@@ -57,6 +58,13 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   const [copied, setCopied] = useState(false);
   const [copiedWatch, setCopiedWatch] = useState(false);
   const [editingRoomName, setEditingRoomName] = useState(false);
+  // Leave sits where a thumb lands for "back", so it takes a second tap.
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  useEffect(() => {
+    if (!confirmLeave) return;
+    const timer = window.setTimeout(() => setConfirmLeave(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmLeave]);
   const [roomNameDraft, setRoomNameDraft] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [selectedGamesMemberId, setSelectedGamesMemberId] = useState<string | null>(null);
@@ -156,8 +164,12 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="btn btn-quiet btn-small" onClick={onLeave}>
-          Leave
+        <button
+          className={`btn btn-quiet btn-small${confirmLeave ? ' btn-leave-confirm' : ''}`}
+          onClick={() => (confirmLeave ? onLeave() : setConfirmLeave(true))}
+          aria-live="polite"
+        >
+          {confirmLeave ? 'Tap to leave' : 'Leave'}
         </button>
         <button className="table-chip" onClick={share} aria-label={`Share table ${roomCode}`}>
           <span className="dim">Table</span> <span className="code">{roomCode}</span>
@@ -303,7 +315,16 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
       </p>
 
       {showProfile && me && (
-        <ProfileSheet me={me} onSave={updateProfile} onClose={() => setShowProfile(false)} />
+        <ProfileSheet
+          me={me}
+          onSave={(patch) => {
+            // Remember the new name on this device, so the next table you start
+            // or join starts with it too.
+            if (patch.name && patch.name !== 'Someone') storeName(patch.name);
+            updateProfile(patch);
+          }}
+          onClose={() => setShowProfile(false)}
+        />
       )}
 
       {selectedMember && (
