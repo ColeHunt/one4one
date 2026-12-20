@@ -18,8 +18,12 @@ export const config = {
   maxCalloutsPerRoom: 1000,
   /** Unanswered callouts one person can have waiting at once: a tab of owed shots. */
   maxPendingCalloutsPerMember: 25,
-  /** Two taps on the same person this close together are one slip, not two. */
-  calloutDedupeMs: 15_000,
+  /**
+   * Two taps on the same person this close together are one slip, not two: a
+   * double-tap, or two people catching the same word. Kept short, because
+   * someone can genuinely say it again a few seconds later.
+   */
+  calloutDedupeMs: 4_000,
   maxSpectatorsPerRoom: 50,
   maxMessageBytes: 4096,
   /** Client messages allowed per connection per minute. */

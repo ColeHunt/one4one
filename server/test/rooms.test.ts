@@ -341,10 +341,20 @@ describe('banned-word callouts', () => {
     const code = table();
     joinRoom(code, CARA, 'Cara');
     const start = Date.now();
-    const first = callOut(code, ALICE, BOB, start);
-    const second = callOut(code, CARA, BOB, start + 5_000);
-    expect(second.id).toBe(first.id);
+    callOut(code, ALICE, BOB, start);
+    // A double-tap, and someone else catching the same word, both say so.
+    expect(() => callOut(code, ALICE, BOB, start + 1_000)).toThrow(/You just caught them/);
+    expect(() => callOut(code, CARA, BOB, start + 3_000)).toThrow(/Alice just caught them/);
     expect(getRoomState(code, BOB).callouts).toHaveLength(1);
+  });
+
+  it('counts the same person again once a few seconds have passed', () => {
+    const code = table();
+    const start = Date.now();
+    callOut(code, ALICE, BOB, start);
+    callOut(code, ALICE, BOB, start + 5_000);
+    callOut(code, ALICE, BOB, start + 10_000);
+    expect(getRoomState(code, BOB).callouts).toHaveLength(3);
   });
 
   it('caps how many shots one person can owe', () => {

@@ -535,6 +535,13 @@ export function updateProfile(
  * Two people tapping on the same slip at once is one callout: a second one on
  * the same person within a few seconds returns the first instead.
  */
+function nameOfMember(code: string, memberId: string): string {
+  const row = getDb().prepare('SELECT name FROM members WHERE id = ? AND room_code = ?').get(memberId, code) as
+    | { name: string }
+    | undefined;
+  return row?.name ?? 'Someone';
+}
+
 export function callOut(code: string, callerId: string, targetId: string, now = Date.now()): Callout {
   const db = getDb();
   if (!isMember(code, callerId)) throw new RoomError('not_joined', 'Join the room first');
@@ -546,7 +553,11 @@ export function callOut(code: string, callerId: string, targetId: string, now = 
       'SELECT * FROM callouts WHERE room_code = ? AND target_id = ? AND called_at > ? ORDER BY called_at DESC LIMIT 1',
     )
     .get(code, targetId, now - config.calloutDedupeMs) as CalloutRow | undefined;
-  if (recent) return toCallout(recent);
+  if (recent) {
+    // Say so rather than silently doing nothing, so a second tap isn't a mystery.
+    const caller = recent.caller_id === callerId ? 'You' : nameOfMember(code, recent.caller_id);
+    throw new RoomError('bad_request', `${caller} just caught them for that one. Tap again if they say it again.`);
+  }
 
   const pending = (
     db
