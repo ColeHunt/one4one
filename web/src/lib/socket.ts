@@ -27,7 +27,7 @@ export class RoomSocket {
    * doesn't care which; it only needs something to say hello with.
    */
   constructor(
-    private readonly helloMessage: ClientMessage,
+    private helloMessage: ClientMessage,
     private readonly handlers: RoomSocketHandlers,
   ) {}
 
@@ -42,6 +42,11 @@ export class RoomSocket {
     if (this.heartbeatTimer !== null) window.clearInterval(this.heartbeatTimer);
     this.socket?.close();
     this.socket = null;
+  }
+
+  /** Replaces what is said on the next (re)connect. */
+  setHello(message: ClientMessage): void {
+    this.helloMessage = message;
   }
 
   /** Reconnect immediately if the socket is not open — used when the tab wakes. */

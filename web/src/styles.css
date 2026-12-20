@@ -1423,3 +1423,19 @@ p {
   align-self: flex-start;
   margin-left: -1.1rem;
 }
+
+/* ---- host removing someone, at the foot of their drinks sheet ---- */
+.remove-member {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  border-top: 1px solid var(--rail);
+  padding-top: 0.9rem;
+}
+
+.btn-remove-confirm {
+  background: var(--alarm);
+  border-color: var(--alarm);
+  color: var(--stout);
+}

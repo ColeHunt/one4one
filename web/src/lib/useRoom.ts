@@ -35,11 +35,13 @@ export interface RoomView {
   closeRoom: () => void;
   reopenRoom: () => void;
   renameRoom: (name: string) => void;
+  /** Host only; the server refuses anyone else. */
+  removeMember: (memberId: string) => void;
   dismissError: () => void;
 }
 
 /** Errors that mean "this room will never work", as opposed to transient ones. */
-const FATAL_CODES = new Set(['room_not_found', 'room_full']);
+const FATAL_CODES = new Set(['room_not_found', 'room_full', 'removed']);
 
 export function useRoom(roomCode: string, memberId: string, name: string): RoomView {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -67,6 +69,9 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
       onStatus: setStatus,
       onMessage: (message: ServerMessage) => {
         if (message.t === 'state') {
+          // At the table now: a reconnect must not re-create us if the host
+          // removes us while we are away.
+          socketRef.current?.setHello({ t: 'join', roomCode, memberId, name, rejoin: true });
           setRoom((current) => (current && current.rev > message.room.rev ? current : message.room));
           rememberRoom(message.room.code, message.room.name);
 
@@ -90,6 +95,8 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
         } else if (message.t === 'error') {
           if (FATAL_CODES.has(message.code)) {
             setFatalError(message.message);
+            // Stop reconnecting: rejoining would only be refused again.
+            socketRef.current?.close();
           } else {
             setError(message.message);
             // A rejected drink must not linger as an optimistic entry.
@@ -195,6 +202,10 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
     socketRef.current?.send({ t: 'rename_room', name });
   }, []);
 
+  const removeMember = useCallback((targetId: string) => {
+    socketRef.current?.send({ t: 'remove_member', memberId: targetId });
+  }, []);
+
   const matches = room?.matches ?? [];
   const callouts = room?.callouts ?? [];
 
@@ -232,6 +243,7 @@ export function useRoom(roomCode: string, memberId: string, name: string): RoomV
     closeRoom,
     reopenRoom,
     renameRoom,
+    removeMember,
     dismissError,
   };
 }

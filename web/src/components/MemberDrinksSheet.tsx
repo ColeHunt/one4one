@@ -1,4 +1,5 @@
 import { getDrinkType, totalStandardDrinks } from '@shared/drinks.js';
+import { useEffect, useState } from 'react';
 import type { Drink, Member } from '@shared/types.js';
 import { formatClock, formatStandardDrinks } from '../lib/format.js';
 
@@ -11,6 +12,8 @@ interface MemberDrinksSheetProps {
   onClose: () => void;
   /** Once a room is closed, logging is frozen — nothing left to undo. */
   closed?: boolean;
+  /** Set only for the host looking at someone else: takes them off the table. */
+  onRemove?: () => void;
 }
 
 export function MemberDrinksSheet({
@@ -20,8 +23,16 @@ export function MemberDrinksSheet({
   onUndo,
   onClose,
   closed = false,
+  onRemove,
 }: MemberDrinksSheetProps) {
   const isMe = member.id === meId;
+  // Removing someone deletes their whole night, so it takes a second tap.
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  useEffect(() => {
+    if (!confirmRemove) return;
+    const timer = window.setTimeout(() => setConfirmRemove(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmRemove]);
   const sorted = [...drinks].sort((a, b) => b.consumedAt - a.consumedAt);
 
   return (
@@ -90,6 +101,22 @@ export function MemberDrinksSheet({
               })}
             </div>
           </>
+        )}
+
+        {onRemove && (
+          <div className="remove-member">
+            <button
+              className={`btn btn-small${confirmRemove ? ' btn-remove-confirm' : ' btn-danger'}`}
+              onClick={() => (confirmRemove ? onRemove() : setConfirmRemove(true))}
+            >
+              {confirmRemove ? `Tap again to remove ${member.name}` : 'Remove from table'}
+            </button>
+            {confirmRemove && (
+              <p className="tiny muted" style={{ margin: 0 }}>
+                Their drinks and games come off the table too. This can't be undone.
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

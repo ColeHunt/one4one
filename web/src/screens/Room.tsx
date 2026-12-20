@@ -50,6 +50,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
     closeRoom,
     reopenRoom,
     renameRoom,
+    removeMember,
   } = useRoom(roomCode, memberId, name);
   const closed = room?.closedAt != null;
   const [showProfile, setShowProfile] = useState(false);
@@ -86,6 +87,8 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
   );
 
   const me = room?.members.find((member) => member.id === memberId) ?? null;
+  // Members arrive in join order: the first is the host, who can remove people.
+  const isHost = room?.members[0]?.id === memberId;
   // One table lasts a whole trip; counts reset at 6 AM each day.
   const since = nightStart(now);
   const tonightDrinks = useMemo(() => drinks.filter((drink) => drink.consumedAt >= since), [drinks, since]);
@@ -152,7 +155,11 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
       <div className="app">
         <div className="lost">
           <p className="lost-title">{fatalError}</p>
-          <p className="dim">Check the code with whoever started the table, or start a new one.</p>
+          <p className="dim">
+            {fatalError.startsWith('You were removed')
+              ? 'Whoever started the table took you off it. Ask them if that was a mistake.'
+              : 'Check the code with whoever started the table, or start a new one.'}
+          </p>
           <button className="btn btn-brass btn-full" onClick={onLeave}>
             Back to the start
           </button>
@@ -335,6 +342,14 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
           onUndo={undoDrink}
           onClose={() => setSelectedMemberId(null)}
           closed={closed}
+          onRemove={
+            isHost && selectedMember.id !== memberId
+              ? () => {
+                  removeMember(selectedMember.id);
+                  setSelectedMemberId(null);
+                }
+              : undefined
+          }
         />
       )}
 

@@ -37,7 +37,8 @@ export class RoomError extends Error {
       | 'bad_request'
       | 'too_many_drinks'
       | 'too_many_matches'
-      | 'room_closed',
+      | 'room_closed'
+      | 'removed',
     message: string,
   ) {
     super(message);
@@ -195,6 +196,7 @@ export function joinRoom(
   memberId: string,
   name: string,
   now = Date.now(),
+  rejoin = false,
 ): Member {
   const db = getDb();
   if (!roomExists(code)) throw new RoomError('room_not_found', 'That room code does not exist');
@@ -226,6 +228,10 @@ export function joinRoom(
     return toMember(existing);
   }
 
+  if (rejoin) {
+    throw new RoomError('removed', 'You were removed from this table.');
+  }
+
   const count = (
     db.prepare('SELECT COUNT(*) AS n FROM members WHERE room_code = ?').get(code) as { n: number }
   ).n;
@@ -251,6 +257,57 @@ export function joinRoom(
     shareBac: true,
     joinedAt: now,
   };
+}
+
+/**
+ * The table's host: whoever joined first, normally the person who started it.
+ * The only power it carries is removing other members.
+ */
+export function hostOf(code: string): string | null {
+  const row = getDb()
+    .prepare('SELECT id FROM members WHERE room_code = ? ORDER BY joined_at ASC, rowid ASC LIMIT 1')
+    .get(code) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
+/**
+ * The host takes someone off the table: a stray "Someone", a duplicate, or a
+ * person who shouldn't be there. Their drinks, details, callouts and the games
+ * they reported go with them (the foreign keys cascade); they are also taken
+ * out of games others reported, and a game left with nobody who lost is
+ * dropped, since a match always needs a loser.
+ */
+export function removeMember(code: string, actorId: string, targetId: string, now = Date.now()): void {
+  const db = getDb();
+  if (!isMember(code, actorId)) throw new RoomError('not_joined', 'Join the room first');
+  if (hostOf(code) !== actorId) {
+    throw new RoomError('bad_request', 'Only the person who started the table can remove people');
+  }
+  if (targetId === actorId) throw new RoomError('bad_request', "You can't remove yourself");
+  if (!isMember(code, targetId)) throw new RoomError('bad_request', 'They are not at this table');
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, winner_ids, loser_ids FROM matches WHERE room_code = ?')
+      .all(code) as { id: string; winner_ids: string; loser_ids: string }[];
+    for (const row of rows) {
+      const winners = JSON.parse(row.winner_ids) as string[];
+      const losers = JSON.parse(row.loser_ids) as string[];
+      if (!winners.includes(targetId) && !losers.includes(targetId)) continue;
+      const keptLosers = losers.filter((id) => id !== targetId);
+      if (keptLosers.length === 0) {
+        db.prepare('DELETE FROM matches WHERE id = ?').run(row.id);
+      } else {
+        db.prepare('UPDATE matches SET winner_ids = ?, loser_ids = ? WHERE id = ?').run(
+          JSON.stringify(winners.filter((id) => id !== targetId)),
+          JSON.stringify(keptLosers),
+          row.id,
+        );
+      }
+    }
+    db.prepare('DELETE FROM members WHERE id = ? AND room_code = ?').run(targetId, code);
+  })();
+  touch(code, now);
 }
 
 export function isMember(code: string, memberId: string): boolean {

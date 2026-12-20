@@ -12,6 +12,7 @@ import {
   getWatchState,
   joinRoom,
   removeDrink,
+  removeMember,
   renameRoom,
   reopenRoom,
   reportMatch,
@@ -113,7 +114,7 @@ function handleMessage(session: Session, raw: string): void {
           sendError(session.socket, 'bad_request', 'Bad member id');
           return;
         }
-        joinRoom(code, message.memberId, String(message.name ?? ''), now);
+        joinRoom(code, message.memberId, String(message.name ?? ''), now, message.rejoin === true);
         session.roomCode = code;
         session.memberId = message.memberId;
         broadcastRoom(code);
@@ -211,6 +212,22 @@ function handleMessage(session: Session, raw: string): void {
       case 'cancel_callout': {
         const { roomCode, memberId } = requireJoined(session);
         cancelCallout(roomCode, memberId, String(message.calloutId ?? ''), now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'remove_member': {
+        const { roomCode, memberId } = requireJoined(session);
+        const targetId = String(message.memberId ?? '');
+        removeMember(roomCode, memberId, targetId, now);
+        // Tell the removed person's open phones, and stop them acting here.
+        for (const other of sessions.values()) {
+          if (other.roomCode === roomCode && other.memberId === targetId) {
+            sendError(other.socket, 'removed', 'You were removed from this table.');
+            other.roomCode = null;
+            other.memberId = null;
+          }
+        }
         broadcastRoom(roomCode);
         return;
       }

@@ -125,7 +125,12 @@ export interface NewMatch {
 }
 
 export type ClientMessage =
-  | { t: 'join'; roomCode: string; memberId: string; name: string }
+  /**
+   * `rejoin` is set on a reconnect after this socket was already at the table:
+   * the server then refuses rather than quietly re-creating a member the host
+   * removed in the meantime.
+   */
+  | { t: 'join'; roomCode: string; memberId: string; name: string; rejoin?: boolean }
   | { t: 'watch'; token: string }
   | { t: 'add_drink'; drink: NewDrink }
   | { t: 'undo_drink'; drinkId: string }
@@ -138,6 +143,8 @@ export type ClientMessage =
   | { t: 'call_out'; targetId: string }
   | { t: 'resolve_callout'; calloutId: string; took: boolean }
   | { t: 'cancel_callout'; calloutId: string }
+  /** Host only: the table's first member. */
+  | { t: 'remove_member'; memberId: string }
   | { t: 'ping' };
 
 export type ServerMessage =
@@ -156,4 +163,5 @@ export type ServerErrorCode =
   | 'too_many_matches'
   | 'invalid_watch_link'
   | 'too_many_spectators'
-  | 'room_closed';
+  | 'room_closed'
+  | 'removed';

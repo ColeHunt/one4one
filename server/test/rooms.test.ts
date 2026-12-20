@@ -13,6 +13,7 @@ import {
   joinRoom,
   purgeStaleRooms,
   removeDrink,
+  removeMember,
   renameRoom,
   reopenRoom,
   reportMatch,
@@ -803,5 +804,53 @@ describe('naming', () => {
 
     expect(purgeStaleRooms(48, now)).toBe(1);
     expect(() => getRoomState(code, ALICE)).toThrow(RoomError);
+  });
+});
+
+describe('removing members', () => {
+  function table() {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice', 1_000);
+    joinRoom(code, BOB, 'Bob', 2_000);
+    joinRoom(code, CARA, 'Cara', 3_000);
+    return code;
+  }
+
+  it('lets the first member remove someone, with their drinks', () => {
+    const code = table();
+    addDrink(code, BOB, { kind: 'beer' });
+    removeMember(code, ALICE, BOB);
+    const state = getRoomState(code, ALICE);
+    expect(state.members.map((m) => m.name)).toEqual(['Alice', 'Cara']);
+    expect(state.drinks).toHaveLength(0);
+  });
+
+  it('refuses anyone but the first member, and the host removing themselves', () => {
+    const code = table();
+    expect(() => removeMember(code, BOB, CARA)).toThrow(RoomError);
+    expect(() => removeMember(code, ALICE, ALICE)).toThrow(RoomError);
+    expect(() => removeMember(code, ALICE, STRANGER)).toThrow(RoomError);
+    expect(getRoomState(code, ALICE).members).toHaveLength(3);
+  });
+
+  it('takes them out of games others reported, dropping a game left without a loser', () => {
+    const code = table();
+    const kept = reportMatch(code, ALICE, { gameKey: 'beer_pong', winnerIds: [BOB], loserIds: [CARA] });
+    reportMatch(code, ALICE, { gameKey: 'beer_pong', winnerIds: [CARA], loserIds: [BOB] });
+    removeMember(code, ALICE, BOB);
+    const matches = getRoomState(code, ALICE).matches;
+    expect(matches).toHaveLength(1);
+    expect(matches[0]!.id).toBe(kept.id);
+    expect(matches[0]!.winnerIds).toEqual([]);
+    expect(matches[0]!.loserIds).toEqual([CARA]);
+  });
+
+  it('refuses a reconnect from someone removed, but lets them join afresh', () => {
+    const code = table();
+    removeMember(code, ALICE, BOB);
+    expect(() => joinRoom(code, BOB, 'Bob', Date.now(), true)).toThrow(
+      expect.objectContaining({ code: 'removed' }),
+    );
+    expect(() => joinRoom(code, BOB, 'Bob')).not.toThrow();
   });
 });
