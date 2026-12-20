@@ -109,7 +109,7 @@ export function Coaster({ roomCode, me, myDrinks, since, now, onOpenProfile, onU
       )}
 
       <div className="coaster-actions">
-        <button className="btn btn-quiet" onClick={onOpenProfile}>
+        <button className="btn btn-small btn-details" onClick={onOpenProfile}>
           Your details
         </button>
         {!closed && (

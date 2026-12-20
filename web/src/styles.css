@@ -507,7 +507,19 @@ p {
 .coaster-actions {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin: 0.6rem -0.75rem 0;
+}
+
+/* "Your details" is easy to miss as bare text, so it gets a real button shape:
+   a raised surface with a brass outline, sized to a comfortable tap. */
+.coaster-actions .btn-details {
+  margin-left: 0.75rem;
+  min-height: 44px;
+  background: var(--counter);
+  border-color: var(--brass);
+  color: var(--foam);
+  font-weight: 700;
 }
 
 /* ---- log a drink: grouped rows, so every preset has room for its examples ---- */
