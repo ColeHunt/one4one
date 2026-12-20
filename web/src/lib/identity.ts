@@ -8,20 +8,66 @@ function randomId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function read(key: string): string | null {
+/*
+ * Who you are has to survive a refresh, and some phone browsers won't keep
+ * localStorage: private modes, and the in-app browsers chat apps open links
+ * in (Android's WebView ships with it switched off). Without it every refresh
+ * was a stranger at the table. So each value is kept three ways: in memory
+ * for this page, in localStorage, and in a first-party cookie, which those
+ * browsers nearly always still allow. Reads take the first that answers.
+ */
+const memory = new Map<string, string>();
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 400; // the most browsers honour
+
+function cookieName(key: string): string {
+  return key.replace(/[^a-zA-Z0-9]/g, '_');
+}
+
+function readCookie(key: string): string | null {
   try {
-    return localStorage.getItem(key);
+    const prefix = `${cookieName(key)}=`;
+    const found = document.cookie.split('; ').find((part) => part.startsWith(prefix));
+    return found ? decodeURIComponent(found.slice(prefix.length)) : null;
   } catch {
     return null;
   }
 }
 
+function writeCookie(key: string, value: string): void {
+  try {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${cookieName(key)}=${encodeURIComponent(value)}; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    // Cookies blocked too: memory alone keeps this page going.
+  }
+}
+
+function read(key: string): string | null {
+  const held = memory.get(key);
+  if (held != null) return held;
+  let value: string | null = null;
+  try {
+    value = localStorage.getItem(key);
+  } catch {
+    // Blocked storage: fall through to the cookie.
+  }
+  const cookie = readCookie(key);
+  // Saved before the cookie existed: copy it across now, so losing
+  // localStorage later doesn't lose it.
+  if (value != null && cookie !== value) writeCookie(key, value);
+  value ??= cookie;
+  if (value != null) memory.set(key, value);
+  return value;
+}
+
 function write(key: string, value: string): void {
+  memory.set(key, value);
   try {
     localStorage.setItem(key, value);
   } catch {
-    // Private mode or blocked storage: identity lasts for this tab only.
+    // Blocked storage: the cookie below still holds it.
   }
+  writeCookie(key, value);
 }
 
 /**
