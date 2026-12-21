@@ -39,7 +39,10 @@ interface Series {
 }
 
 interface SeriesData {
+  /** What the chart draws: at most MAX_SERIES lines, plus you. */
   series: Series[];
+  /** Everyone with something to show, highest first: the table view has no cap. */
+  everyone: Series[];
   /** Active people bumped from the chart by the MAX_SERIES cap. */
   hidden: number;
   /** People who can't be estimated at all (no weight, or opted out) — BAC only. */
@@ -89,7 +92,7 @@ export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
     () => buildBacSeries(members, drinks, meId, bacDomain),
     [members, drinks, meId, bacDomain],
   );
-  const { series, hidden, ineligible, yTop } = metric === 'drinks' ? drinkData : bacData;
+  const { series, everyone, hidden, ineligible, yTop } = metric === 'drinks' ? drinkData : bacData;
   const domain = metric === 'drinks' ? fullDomain : bacDomain;
   const eligibleCount = members.length - ineligible;
 
@@ -166,7 +169,7 @@ export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
             </tr>
           </thead>
           <tbody>
-            {series.map((entry) => (
+            {everyone.map((entry) => (
               <tr key={entry.member.id} style={{ borderTop: '1px solid var(--border)' }}>
                 <td style={{ padding: '0.35rem 0' }}>{entry.member.name}</td>
                 {metric === 'drinks' ? (
@@ -302,10 +305,10 @@ export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
         ))}
       </div>
 
-      {hidden > 0 && (
+      {hidden > 0 && !showTable && (
         <p className="tiny muted" style={{ margin: '0.4rem 0 0' }}>
-          Showing {series.length} of {series.length + hidden} people — the rest are in the list
-          above.
+          Showing the top {series.length} of {series.length + hidden} people. Tap Table to see
+          everyone.
         </p>
       )}
       {metric === 'bac' && ineligible > 0 && (
@@ -405,6 +408,7 @@ function buildDrinkSeries(members: Member[], drinks: Drink[], meId: string): Ser
 
   return {
     series: shown,
+    everyone: ranked.filter((entry) => entry.points.length > 0),
     hidden: all.filter((entry) => entry.points.length > 0).length - shown.length,
     ineligible: 0,
     yTop: drinksYMax(Math.max(1, ...all.map((entry) => entry.value))),
@@ -447,6 +451,7 @@ function buildBacSeries(
 
   return {
     series: shown,
+    everyone: ranked.filter((entry) => entry.points.length > 0),
     hidden: all.filter((entry) => entry.points.length > 0).length - shown.length,
     ineligible: members.length - eligible.length,
     // The peak actually reached in the window, not the current/final value —
