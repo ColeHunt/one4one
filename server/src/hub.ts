@@ -13,6 +13,8 @@ import {
   joinRoom,
   removeDrink,
   removeMember,
+  addPuke,
+  removePuke,
   renameRoom,
   reopenRoom,
   reportMatch,
@@ -212,6 +214,20 @@ function handleMessage(session: Session, raw: string): void {
       case 'cancel_callout': {
         const { roomCode, memberId } = requireJoined(session);
         cancelCallout(roomCode, memberId, String(message.calloutId ?? ''), now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'add_puke': {
+        const { roomCode, memberId } = requireJoined(session);
+        addPuke(roomCode, memberId, String(message.memberId ?? ''), now);
+        broadcastRoom(roomCode);
+        return;
+      }
+
+      case 'remove_puke': {
+        const { roomCode, memberId } = requireJoined(session);
+        removePuke(roomCode, memberId, String(message.pukeId ?? ''), now);
         broadcastRoom(roomCode);
         return;
       }

@@ -63,6 +63,15 @@ export interface Callout {
   resolvedAt: number | null;
 }
 
+/** Someone was sick. Logged by anyone at the table; counts for the whole trip. */
+export interface Puke {
+  id: string;
+  memberId: string;
+  /** Who logged it. They, or the person it's about, can take it back. */
+  reportedBy: string;
+  at: number;
+}
+
 export interface RoomState {
   code: string;
   /** Monotonic revision. Clients ignore snapshots older than the one they hold. */
@@ -72,6 +81,7 @@ export interface RoomState {
   drinks: Drink[];
   matches: Match[];
   callouts: Callout[];
+  pukes: Puke[];
   /** Builds the /watch/:token spectator link. Members only — never sent to a spectator. */
   watchToken: string;
   /** Epoch ms the room was closed, or null while open. Closing freezes logging; reopening is reversible by anyone in the room. */
@@ -143,6 +153,8 @@ export type ClientMessage =
   | { t: 'call_out'; targetId: string }
   | { t: 'resolve_callout'; calloutId: string; took: boolean }
   | { t: 'cancel_callout'; calloutId: string }
+  | { t: 'add_puke'; memberId: string }
+  | { t: 'remove_puke'; pukeId: string }
   /** Host only: the table's first member. */
   | { t: 'remove_member'; memberId: string }
   | { t: 'ping' };

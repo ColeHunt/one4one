@@ -9,6 +9,7 @@ import { Coaster } from '../components/Coaster.js';
 import { MemberDrinksSheet } from '../components/MemberDrinksSheet.js';
 import { MemberGamesSheet } from '../components/MemberGamesSheet.js';
 import { NightRecap } from '../components/NightRecap.js';
+import { PukeCounter } from '../components/PukeCounter.js';
 import { ProfileSheet } from '../components/ProfileSheet.js';
 import { ReportMatchSheet } from '../components/ReportMatchSheet.js';
 import { Timeline } from '../components/Timeline.js';
@@ -91,6 +92,9 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
     reportMatch,
     retractMatch,
     callouts,
+    pukes,
+    addPuke,
+    removePuke,
     callOut,
     resolveCallout,
     cancelCallout,
@@ -415,6 +419,15 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             meId={memberId}
             onCallOut={callOut}
             onCancel={cancelCallout}
+            readOnly={closed}
+          />
+          <PukeCounter
+            members={room.members}
+            pukes={pukes}
+            meId={memberId}
+            since={since}
+            onAdd={addPuke}
+            onRemove={removePuke}
             readOnly={closed}
           />
             </>

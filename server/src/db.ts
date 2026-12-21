@@ -132,6 +132,19 @@ function migrate(instance: Db): void {
 
     CREATE INDEX IF NOT EXISTS idx_callouts_room ON callouts(room_code, called_at);
 
+    -- The puke counter: one row each time someone is sick, logged by anyone.
+    CREATE TABLE IF NOT EXISTS pukes (
+      id          TEXT PRIMARY KEY,
+      room_code   TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+      member_id   TEXT NOT NULL,
+      reported_by TEXT NOT NULL,
+      at          INTEGER NOT NULL,
+      FOREIGN KEY (member_id, room_code) REFERENCES members(id, room_code) ON DELETE CASCADE,
+      FOREIGN KEY (reported_by, room_code) REFERENCES members(id, room_code) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pukes_room ON pukes(room_code, at);
+
     -- Keyed per room like members: one device's id is reused in every room it joins.
     CREATE TABLE IF NOT EXISTS member_body (
       member_id  TEXT NOT NULL,

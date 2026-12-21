@@ -5,6 +5,7 @@ import { resolveStandardDrinks } from '../../shared/src/drinks.js';
 import { getGameType } from '../../shared/src/games.js';
 import type {
   Callout,
+  Puke,
   Drink,
   Match,
   Member,
@@ -625,6 +626,65 @@ export function cancelCallout(code: string, memberId: string, calloutId: string,
   if (result.changes > 0) touch(code, now);
 }
 
+interface PukeRow {
+  id: string;
+  member_id: string;
+  reported_by: string;
+  at: number;
+}
+
+function pukesFor(code: string): Puke[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM pukes WHERE room_code = ? ORDER BY at ASC')
+    .all(code) as PukeRow[];
+  return rows.map((row) => ({ id: row.id, memberId: row.member_id, reportedBy: row.reported_by, at: row.at }));
+}
+
+/** Two taps on the same person this close together are one time being sick, not two. */
+const PUKE_DEDUPE_MS = 4_000;
+const MAX_PUKES_PER_ROOM = 500;
+
+/** Anyone at the table can log that someone was sick, themselves included. */
+export function addPuke(code: string, reporterId: string, targetId: string, now = Date.now()): Puke {
+  const db = getDb();
+  if (!isMember(code, reporterId)) throw new RoomError('not_joined', 'Join the room first');
+  requireOpen(code);
+  if (!isMember(code, targetId)) throw new RoomError('bad_request', "That person isn't at this table");
+
+  const recent = db
+    .prepare('SELECT reported_by FROM pukes WHERE room_code = ? AND member_id = ? AND at > ? ORDER BY at DESC LIMIT 1')
+    .get(code, targetId, now - PUKE_DEDUPE_MS) as { reported_by: string } | undefined;
+  if (recent) {
+    const who = recent.reported_by === reporterId ? 'You' : nameOfMember(code, recent.reported_by);
+    throw new RoomError('bad_request', `${who} just logged that one.`);
+  }
+  const total = (db.prepare('SELECT COUNT(*) AS n FROM pukes WHERE room_code = ?').get(code) as { n: number }).n;
+  if (total >= MAX_PUKES_PER_ROOM) throw new RoomError('bad_request', 'This table has logged too many');
+
+  const id = generateId();
+  db.prepare('INSERT INTO pukes (id, room_code, member_id, reported_by, at) VALUES (?, ?, ?, ?, ?)').run(
+    id,
+    code,
+    targetId,
+    reporterId,
+    now,
+  );
+  touch(code, now);
+  return { id, memberId: targetId, reportedBy: reporterId, at: now };
+}
+
+/** Whoever logged it, or the person it's about, can take it back. */
+export function removePuke(code: string, memberId: string, pukeId: string, now = Date.now()): void {
+  const db = getDb();
+  if (!isMember(code, memberId)) throw new RoomError('not_joined', 'Join the room first');
+  requireOpen(code);
+  const result = db
+    .prepare('DELETE FROM pukes WHERE id = ? AND room_code = ? AND (reported_by = ? OR member_id = ?)')
+    .run(pukeId, code, memberId, memberId);
+  if (result.changes === 0) throw new RoomError('bad_request', "That one isn't yours to take back");
+  touch(code, now);
+}
+
 function calloutsFor(code: string): Callout[] {
   const rows = getDb()
     .prepare('SELECT * FROM callouts WHERE room_code = ? ORDER BY called_at ASC')
@@ -689,6 +749,7 @@ export function getRoomState(code: string, viewerId: string | null): RoomState {
     drinks: drinkRows.map(toDrink),
     matches: matchRows.map(toMatch),
     callouts: calloutsFor(code),
+    pukes: pukesFor(code),
     watchToken: watchTokenFor(code),
     closedAt: closedAtFor(code),
     name: roomNameFor(code),
@@ -752,6 +813,8 @@ export function purgeStaleRooms(ttlHours = config.roomTtlHours, now = Date.now()
   db.prepare('DELETE FROM room_names WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM callouts WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
+    .run(cutoff);
+  db.prepare('DELETE FROM pukes WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);
   db.prepare('DELETE FROM member_body WHERE room_code IN (SELECT code FROM rooms WHERE last_active_at < ?)')
     .run(cutoff);

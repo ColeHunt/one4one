@@ -14,6 +14,8 @@ import {
   purgeStaleRooms,
   removeDrink,
   removeMember,
+  addPuke,
+  removePuke,
   renameRoom,
   reopenRoom,
   reportMatch,
@@ -897,5 +899,53 @@ describe('member colours', () => {
     expect(() => updateProfile(code, BOB, { color: '#123456' })).toThrow(RoomError);
     // Re-saving your own colour is fine.
     expect(() => updateProfile(code, BOB, { color: MEMBER_COLORS[19] })).not.toThrow();
+  });
+});
+
+describe('puke counter', () => {
+  function table() {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice', 1_000);
+    joinRoom(code, BOB, 'Bob', 2_000);
+    joinRoom(code, CARA, 'Cara', 3_000);
+    return code;
+  }
+
+  it('lets anyone log it for anyone, and counts each time', () => {
+    const code = table();
+    const start = Date.now();
+    addPuke(code, ALICE, BOB, start);
+    addPuke(code, CARA, BOB, start + 60_000);
+    addPuke(code, BOB, BOB, start + 120_000);
+    const pukes = getRoomState(code, ALICE).pukes;
+    expect(pukes.filter((p) => p.memberId === BOB)).toHaveLength(3);
+  });
+
+  it('folds a double-tap into one and says so', () => {
+    const code = table();
+    const start = Date.now();
+    addPuke(code, ALICE, BOB, start);
+    expect(() => addPuke(code, CARA, BOB, start + 2_000)).toThrow(/Alice just logged/);
+    expect(getRoomState(code, ALICE).pukes).toHaveLength(1);
+  });
+
+  it('can be taken back by whoever logged it or the person it is about, nobody else', () => {
+    const code = table();
+    const first = addPuke(code, ALICE, BOB, Date.now());
+    expect(() => removePuke(code, CARA, first.id)).toThrow(RoomError);
+    removePuke(code, BOB, first.id);
+    const second = addPuke(code, ALICE, BOB, Date.now() + 10_000);
+    removePuke(code, ALICE, second.id);
+    expect(getRoomState(code, ALICE).pukes).toHaveLength(0);
+  });
+
+  it('is frozen on a closed table and goes with a removed member', () => {
+    const code = table();
+    addPuke(code, ALICE, BOB, Date.now());
+    closeRoom(code, ALICE);
+    expect(() => addPuke(code, ALICE, CARA, Date.now() + 10_000)).toThrow(RoomError);
+    reopenRoom(code, ALICE);
+    removeMember(code, ALICE, BOB);
+    expect(getRoomState(code, ALICE).pukes).toHaveLength(0);
   });
 });
