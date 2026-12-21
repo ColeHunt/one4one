@@ -949,3 +949,15 @@ describe('puke counter', () => {
     expect(getRoomState(code, ALICE).pukes).toHaveLength(0);
   });
 });
+
+describe('backdating a barf', () => {
+  it('takes a time up to a day back, and clamps anything outside that', () => {
+    const code = createRoom();
+    joinRoom(code, ALICE, 'Alice');
+    joinRoom(code, BOB, 'Bob');
+    const now = Date.now();
+    expect(addPuke(code, ALICE, BOB, now, now - 12 * 3_600_000).at).toBe(now - 12 * 3_600_000);
+    expect(addPuke(code, ALICE, BOB, now, now - 48 * 3_600_000).at).toBe(now - 24 * 3_600_000);
+    expect(addPuke(code, ALICE, ALICE, now, now + 3_600_000).at).toBe(now);
+  });
+});

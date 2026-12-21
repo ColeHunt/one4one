@@ -153,7 +153,8 @@ export type ClientMessage =
   | { t: 'call_out'; targetId: string }
   | { t: 'resolve_callout'; calloutId: string; took: boolean }
   | { t: 'cancel_callout'; calloutId: string }
-  | { t: 'add_puke'; memberId: string }
+  /** `at` backdates it, up to a day, like a drink's consumedAt; omitted means now. */
+  | { t: 'add_puke'; memberId: string; at?: number }
   | { t: 'remove_puke'; pukeId: string }
   /** Host only: the table's first member. */
   | { t: 'remove_member'; memberId: string }

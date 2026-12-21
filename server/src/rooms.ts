@@ -645,15 +645,25 @@ const PUKE_DEDUPE_MS = 4_000;
 const MAX_PUKES_PER_ROOM = 500;
 
 /** Anyone at the table can log that someone was sick, themselves included. */
-export function addPuke(code: string, reporterId: string, targetId: string, now = Date.now()): Puke {
+export function addPuke(
+  code: string,
+  reporterId: string,
+  targetId: string,
+  now = Date.now(),
+  requestedAt?: unknown,
+): Puke {
   const db = getDb();
   if (!isMember(code, reporterId)) throw new RoomError('not_joined', 'Join the room first');
   requireOpen(code);
   if (!isMember(code, targetId)) throw new RoomError('bad_request', "That person isn't at this table");
 
+  // Backdating gets the same limits as a drink: no later than now, no earlier than a day ago.
+  const requested = numberOrNull(requestedAt) ?? now;
+  const at = Math.min(Math.max(requested, now - 24 * 3_600_000), now);
+
   const recent = db
-    .prepare('SELECT reported_by FROM pukes WHERE room_code = ? AND member_id = ? AND at > ? ORDER BY at DESC LIMIT 1')
-    .get(code, targetId, now - PUKE_DEDUPE_MS) as { reported_by: string } | undefined;
+    .prepare('SELECT reported_by FROM pukes WHERE room_code = ? AND member_id = ? AND ABS(at - ?) < ? ORDER BY at DESC LIMIT 1')
+    .get(code, targetId, at, PUKE_DEDUPE_MS) as { reported_by: string } | undefined;
   if (recent) {
     const who = recent.reported_by === reporterId ? 'You' : nameOfMember(code, recent.reported_by);
     throw new RoomError('bad_request', `${who} just logged that one.`);
@@ -667,10 +677,10 @@ export function addPuke(code: string, reporterId: string, targetId: string, now 
     code,
     targetId,
     reporterId,
-    now,
+    at,
   );
   touch(code, now);
-  return { id, memberId: targetId, reportedBy: reporterId, at: now };
+  return { id, memberId: targetId, reportedBy: reporterId, at };
 }
 
 /** Whoever logged it, or the person it's about, can take it back. */

@@ -220,7 +220,7 @@ function handleMessage(session: Session, raw: string): void {
 
       case 'add_puke': {
         const { roomCode, memberId } = requireJoined(session);
-        addPuke(roomCode, memberId, String(message.memberId ?? ''), now);
+        addPuke(roomCode, memberId, String(message.memberId ?? ''), now, message.at);
         broadcastRoom(roomCode);
         return;
       }
