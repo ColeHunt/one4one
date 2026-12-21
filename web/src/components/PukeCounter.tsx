@@ -33,9 +33,9 @@ export function PukeCounter({ members, pukes, meId, since, onAdd, onRemove, read
 
   return (
     <section className="section">
-      <h2>Puke counter</h2>
+      <h2>Barf counter</h2>
       <p className="small dim">
-        Counts for the whole trip. {readOnly ? '' : "Tap +1 when someone's sick; whoever logged it can take it back."}
+        Counts for the whole trip. {readOnly ? '' : "Tap +1 when someone barfs; whoever logged it can take it back."}
       </p>
 
       {sickTonight.length > 0 && (
@@ -85,7 +85,7 @@ export function PukeCounter({ members, pukes, meId, since, onAdd, onRemove, read
                   <button
                     className="btn btn-small puke-btn"
                     onClick={() => onAdd(row.member.id)}
-                    aria-label={`Log that ${row.member.name} was sick`}
+                    aria-label={`Log that ${row.member.name} barfed`}
                   >
                     +1
                   </button>
