@@ -33,7 +33,7 @@ export function PukeCounter({ members, pukes, meId, since, onAdd, onRemove, read
 
   return (
     <section className="section">
-      <h2>Barf counter</h2>
+      <h2>Barf Counter</h2>
       <p className="small dim">
         Counts for the whole trip. {readOnly ? '' : "Tap +1 when someone barfs; whoever logged it can take it back."}
       </p>

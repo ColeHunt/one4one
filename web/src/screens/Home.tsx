@@ -101,7 +101,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
       </div>
 
       <form className="join" onSubmit={joinRoom}>
-        <h2>Join a table</h2>
+        <h2>Join a Table</h2>
         <div className="join-row">
           <input
             className="code-input"
@@ -128,7 +128,7 @@ export function Home({ initialName, onEnter }: HomeProps) {
 
       {recent.length > 0 && (
         <section className="recent">
-          <h2>Back to a recent table</h2>
+          <h2>Back to a Recent Table</h2>
           <div className="recent-list">
             {recent.map((room) => (
               <button

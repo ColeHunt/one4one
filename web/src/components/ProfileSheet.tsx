@@ -87,7 +87,7 @@ export function ProfileSheet({ me, members, onSave, onClose }: ProfileSheetProps
     >
       <div className="sheet stack" onClick={(event) => event.stopPropagation()}>
         <div className="row between">
-          <strong>Your settings</strong>
+          <strong>Your Settings</strong>
           <button className="btn btn-ghost" style={{ minHeight: 36 }} onClick={onClose}>
             Close
           </button>

@@ -35,7 +35,7 @@ export function Leaderboard({ members, drinks, meId, now, since, onSelectMember 
 
   return (
     <section className="section">
-      <h2>The table</h2>
+      <h2>The Table</h2>
       <ol className="table-list">
         {rows.map((row) => (
           <li key={row.member.id}>

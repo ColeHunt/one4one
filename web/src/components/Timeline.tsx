@@ -106,7 +106,7 @@ export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
   if (tonight.length === 0) {
     return (
       <div className="card">
-        <h2>Over the night</h2>
+        <h2>Over the Night</h2>
         <p className="tiny muted" style={{ margin: 0 }}>
           The chart fills in once someone logs a drink.
         </p>
@@ -122,7 +122,7 @@ export function Timeline({ members, drinks, meId, now, since }: TimelineProps) {
   return (
     <div className="card">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>Over the night</h2>
+        <h2 style={{ margin: 0 }}>Over the Night</h2>
         <button
           className="btn btn-ghost tiny"
           style={{ minHeight: 32, padding: '0.2rem 0.6rem' }}

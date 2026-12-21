@@ -95,12 +95,12 @@ export function JoinGate({ roomCode, initialName, onReady, onLeave }: JoinGatePr
         <p className="dim small">
           Table <span className="code">{roomCode}</span>
         </p>
-        <h1>{tableName ?? 'Pull up a chair'}</h1>
+        <h1>{tableName ?? 'Pull Up a Chair'}</h1>
       </header>
 
       {members.length > 0 && (
         <section className="gate-known">
-          <h2>Already at this table? Tap your name</h2>
+          <h2>Already at This Table? Tap Your Name</h2>
           <p className="dim small">Your drinks and details carry on from where you left them.</p>
           <div className="gate-list">
             {members.map((member) => (
@@ -114,7 +114,7 @@ export function JoinGate({ roomCode, initialName, onReady, onLeave }: JoinGatePr
       )}
 
       <form className="gate-new" onSubmit={joinAsNew}>
-        <h2>{members.length > 0 ? 'New here?' : 'What should the table call you?'}</h2>
+        <h2>{members.length > 0 ? 'New Here?' : 'What Should the Table Call You?'}</h2>
         <label className="field">
           <span>Your name</span>
           <input

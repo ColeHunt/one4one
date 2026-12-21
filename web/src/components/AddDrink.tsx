@@ -67,7 +67,7 @@ export function AddDrink({ onAdd, onUndo }: AddDrinkProps) {
 
   return (
     <div className="card">
-      <h2>Log a drink</h2>
+      <h2>Log a Drink</h2>
       <p className="small dim">
         Tap what you're drinking. Not sure? Pick the closest match by size and strength.
       </p>

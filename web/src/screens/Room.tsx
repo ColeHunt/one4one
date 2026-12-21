@@ -31,7 +31,7 @@ type Tab = 'me' | 'table' | 'log' | 'games' | 'more';
 const TABS: { key: Tab; label: string; icon: JSX.Element }[] = [
   {
     key: 'me',
-    label: 'My tab',
+    label: 'My Tab',
     // A glass.
     icon: <path d="M6 3h12l-1.4 16.2a2 2 0 0 1-2 1.8H9.4a2 2 0 0 1-2-1.8L6 3zM6.6 9h10.8" />,
   },
@@ -48,7 +48,7 @@ const TABS: { key: Tab; label: string; icon: JSX.Element }[] = [
   },
   {
     key: 'log',
-    label: 'Log drink',
+    label: 'Log Drink',
     // A plus: the one thing everyone comes here to do, so it sits in the middle.
     icon: <path d="M12 5v14M5 12h14" />,
   },

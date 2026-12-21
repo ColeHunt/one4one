@@ -62,7 +62,7 @@ export function NightRecap({ members, drinks, matches, callouts, meId, now, onCl
     })
     .sort((a, b) => b.standard - a.standard || a.member.name.localeCompare(b.member.name));
 
-  const title = view === 'trip' ? 'Trip recap' : `${nightLabel(view)} recap`;
+  const title = view === 'trip' ? 'Trip Recap' : `${nightLabel(view).replace(' night', ' Night')} Recap`;
 
   return (
     <div className="sheet-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>

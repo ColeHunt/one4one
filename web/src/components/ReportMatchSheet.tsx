@@ -46,7 +46,7 @@ export function ReportMatchSheet({ members, onReport, onClose }: ReportMatchShee
     >
       <div className="sheet stack" onClick={(event) => event.stopPropagation()}>
         <div className="row between">
-          <strong>Report a game</strong>
+          <strong>Report a Game</strong>
           <button className="btn btn-ghost" style={{ minHeight: 36 }} onClick={onClose}>
             Close
           </button>

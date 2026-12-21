@@ -17,7 +17,7 @@ export function DrinkLog({ drinks, members, meId, onUndo, closed = false }: Drin
 
   return (
     <section className="section">
-      <h2>Tonight's tab</h2>
+      <h2>Tonight's Tab</h2>
       {recent.length === 0 ? (
         <p className="dim small">Nothing on the tab yet. The first drink anyone logs shows up here.</p>
       ) : (

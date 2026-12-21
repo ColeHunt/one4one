@@ -32,7 +32,7 @@ export function BannedWord({ members, callouts, meId, onCallOut, onCancel, readO
 
   return (
     <section className="section">
-      <h2>Caught saying it</h2>
+      <h2>Caught Saying It</h2>
       <p className="small dim">
         Say the banned word, take a shot. Faint marks are shots still owed.{' '}
         {readOnly ? '' : 'Tap Caught every time you hear it; they confirm on their phone.'}
