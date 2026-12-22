@@ -108,7 +108,7 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
               : "You're watching this table live. You can't log drinks, report games or see the table code from here."}
           </p>
         </div>
-        {state && (
+        {state && state.closedAt == null && (
           <button
             className="btn btn-ghost tiny"
             style={{ minHeight: 32, padding: '0.2rem 0.6rem', flex: 'none' }}
@@ -118,6 +118,15 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
           </button>
         )}
       </div>
+
+      {state?.closedAt != null && (
+        <div className="closed-banner">
+          <p className="small dim">The night's over. Here's how it went.</p>
+          <button className="btn btn-brass closed-banner-btn" onClick={() => setShowRecap(true)}>
+            See the Recap
+          </button>
+        </div>
+      )}
 
       {!state ? (
         <div className="card">

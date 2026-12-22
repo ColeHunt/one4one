@@ -1536,10 +1536,6 @@ p {
   bottom: calc(5rem + var(--safe-bottom));
 }
 
-.closed-note {
-  margin: 0 0 0.5rem;
-  color: var(--dregs);
-}
 
 /* ---- More: the table's settings as a list of full-width rows ---- */
 .more-list {
@@ -1829,4 +1825,26 @@ p {
 .recap-share-actions .btn {
   flex: 1;
   text-decoration: none;
+}
+
+/* A closed table leads with its recap. */
+.closed-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgb(217 164 65 / 0.45);
+  border-radius: 12px;
+  background: rgb(217 164 65 / 0.08);
+}
+
+.closed-banner p {
+  margin: 0.35rem 0 0;
+}
+
+.closed-banner-btn {
+  width: 100%;
+  min-height: 3rem;
+  font-size: 1.05rem;
 }

@@ -238,10 +238,20 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
         </span>
       </header>
 
-      {room && closed && tab !== 'more' && (
-        <p className="closed-note small">
-          <span className="closed-tag">Closed</span> Drinks and games are frozen. Reopen the table under More.
-        </p>
+      {/* Once the table is closed the recap is the main thing left to do, so it leads every tab. */}
+      {room && closed && (
+        <div className="closed-banner">
+          <div>
+            <span className="closed-tag">Closed</span>
+            <p className="small dim">
+              {room.name ? `${room.name} is` : 'This table is'} wrapped up. Drinks and games are frozen
+              {tab === 'more' ? '; reopen below to log more.' : '. Reopen it under More.'}
+            </p>
+          </div>
+          <button className="btn btn-brass closed-banner-btn" onClick={() => setShowRecap(true)}>
+            See the Recap
+          </button>
+        </div>
       )}
 
       {room && tab === 'more' && (
@@ -297,7 +307,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
             </button>
             <button className="btn more-row" onClick={() => setShowRecap(true)}>
               <span>Recap</span>
-              <span className="dim small">The night so far</span>
+              <span className="dim small">{closed ? 'How the whole thing went' : 'The night so far'}</span>
             </button>
             <button
               className="btn more-row"
@@ -324,11 +334,7 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
               <span className="dim small">Back to the start. Your drinks stay here.</span>
             </button>
           </div>
-          {closed && (
-            <p className="small dim">
-              Closed at {formatClock(room.closedAt!)}. Drinks and games are frozen; reopen to log more.
-            </p>
-          )}
+          {closed && <p className="small dim">Closed at {formatClock(room.closedAt!)}.</p>}
         </div>
       )}
 
