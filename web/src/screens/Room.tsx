@@ -517,6 +517,8 @@ export function Room({ roomCode, memberId, name, onLeave }: RoomProps) {
           drinks={drinks}
           matches={matches}
           callouts={callouts}
+          pukes={pukes}
+          tableName={room.name}
           meId={memberId}
           now={now}
           onClose={() => setShowRecap(false)}

@@ -187,6 +187,8 @@ export function WatchRoom({ token, onLeave }: WatchRoomProps) {
           drinks={drinks}
           matches={matches}
           callouts={callouts}
+          pukes={[]}
+          tableName={state?.name ?? null}
           meId={NOBODY}
           now={now}
           onClose={() => setShowRecap(false)}
